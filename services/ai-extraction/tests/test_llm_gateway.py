@@ -70,6 +70,116 @@ def test_daily_budget_and_cooldown():
     assert other.acquire(1, max_wait=60, sleep=clock.sleep).waited >= 30
 
 
+
+def test_busy_error_names_the_provider_and_waits_at_least_a_second():
+    busy = AIBusy("groq", 0.4)
+    assert str(busy) == "groq has no capacity for about 0 s" and busy.provider == "groq" and busy.retry_after == 1.0
+    assert AIBusy("groq", 1.5).retry_after == 1.5
+
+
+def test_token_window_wait_is_until_enough_old_calls_age_out():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(tpm=1000), clock=clock)
+    lim.release(lim.acquire(400, max_wait=0))  # t = 1000
+    clock.t += 10
+    lim.release(lim.acquire(400, max_wait=0))  # t = 1010
+    clock.t += 10
+    assert lim.estimate_wait(200) == 0
+    assert lim.estimate_wait(300) == 40  # the first call leaves the window at 1060
+    assert lim.estimate_wait(700) == 50  # both calls must leave it
+    assert Limiter("q", Limits(tpm=1000), clock=clock).estimate_wait(1000) == 0  # exactly the budget fits
+    mixed = Limiter("r", Limits(tpm=1000), clock=clock)
+    for tokens in (100, 500, 400):  # t = 1020, 1030, 1040
+        mixed.release(mixed.acquire(tokens, max_wait=0))
+        clock.t += 10
+    assert mixed.estimate_wait(500) == 1030 + 60 - clock.t  # the first two calls must leave the window
+
+
+def test_daily_token_budget_and_what_is_left():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(tpd=1000), clock=clock)
+    lim.release(lim.acquire(900, max_wait=0))
+    assert lim.estimate_wait(200) > 0 and lim.status()["tokens_left_today"] == 100
+
+
+def test_calls_older_than_a_day_are_forgotten():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(rpd=10), clock=clock)
+    lim.release(lim.acquire(5000, max_wait=0))
+    clock.t += 86400 + 1
+    assert lim.status()["requests_left_today"] == 10
+
+
+def test_status_counts_and_rounding():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(), clock=clock)
+    assert lim.status() == {"cooldown_seconds": 0.0, "in_flight": 0, "queued": 0, "requests_last_minute": 0,
+                            "tokens_last_minute": 0, "requests_left_today": None, "tokens_left_today": None}
+    lim.release(lim.acquire(7, max_wait=0))
+    clock.t += 60  # exactly a minute later the call no longer counts for the minute
+    assert (lim.status()["requests_last_minute"], lim.status()["tokens_last_minute"]) == (0, 0)
+    lim.cool_down(12.345)
+    assert lim.status()["cooldown_seconds"] == 12.3
+    lim.cool_down(-5)  # never shortens or goes negative
+    assert lim.status()["cooldown_seconds"] == 12.3
+    fresh = Limiter("q", Limits(), clock=clock)
+    fresh.cool_down(-5)
+    assert fresh.status()["cooldown_seconds"] == 0.0 and fresh.estimate_wait(1) == 0
+
+
+def test_a_full_slot_adds_a_second_to_the_estimate():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(concurrency=1), clock=clock)
+    lease = lim.acquire(10, max_wait=0)
+    assert (lease.provider, lease.tokens) == ("p", 10)
+    assert lim.estimate_wait(1) == 1.0
+    lim.release(lease)
+    assert lim.estimate_wait(1) == 0.0
+    two = Limiter("q", Limits(concurrency=2), clock=clock)
+    two.acquire(1, max_wait=0)
+    assert two.estimate_wait(1) == 0.0
+
+
+def test_busy_retry_after_is_the_real_wait_or_a_minute_when_it_can_never_fit():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(rpm=1, tpm=1000), clock=clock)
+    lim.release(lim.acquire(1, max_wait=0))
+    clock.t += 10
+    with pytest.raises(AIBusy) as busy:
+        lim.acquire(1, max_wait=5)
+    assert (busy.value.provider, busy.value.retry_after) == ("p", 50)
+    with pytest.raises(AIBusy) as never:
+        lim.acquire(1001, max_wait=1000)
+    assert never.value.retry_after == 60
+
+
+def test_a_wait_equal_to_the_allowed_wait_is_still_taken():
+    clock = FakeClock()
+    lim = Limiter("p", Limits(rpm=1), clock=clock)
+    lim.release(lim.acquire(1, max_wait=0))
+    assert lim.acquire(1, max_wait=60, sleep=clock.sleep).waited == 60
+
+
+def test_sleeps_until_the_window_frees_or_one_second_at_a_time():
+    clock = FakeClock()
+    naps = []
+
+    def sleep(seconds):
+        naps.append(seconds)
+        clock.sleep(seconds)
+
+    lim = Limiter("p", Limits(rpm=1), clock=clock)
+    lim.release(lim.acquire(1, max_wait=0))
+    clock.t += 59.5
+    lim.release(lim.acquire(1, max_wait=5, sleep=sleep))
+    assert naps == [0.5]
+    naps.clear()
+    full = Limiter("q", Limits(concurrency=1), clock=clock)
+    full.acquire(1, max_wait=0)  # never released
+    with pytest.raises(AIBusy):
+        full.acquire(1, max_wait=3, sleep=sleep)
+    assert naps == [1.0, 1.0, 1.0, 0.0]  # gives up once the allowed wait is used up
+
 def test_concurrency_cap_and_fifo_order_across_threads():
     lim = Limiter("p", Limits(concurrency=1))
     first = lim.acquire(1, max_wait=1)

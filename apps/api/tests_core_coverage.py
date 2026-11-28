@@ -4,6 +4,7 @@ The AI service is faked; the database parts use the Postgres in DATABASE_URL wit
 user whose rows are deleted at the end. Run: python tests_core_coverage.py
 """
 import asyncio
+import atexit
 import datetime as dt
 import os
 import sys
@@ -28,7 +29,7 @@ def database():
     yield
     with psycopg.connect(os.environ["DATABASE_URL"], prepare_threshold=None) as c:
         c.execute("DELETE FROM projects WHERE owner_id=%s", (OWNER,))
-    db.pool.close()
+    atexit.register(db.pool.close)  # at exit, not here: the tests may run more than once in one process
 
 
 @pytest.fixture
@@ -117,6 +118,47 @@ def test_latest_versions_whatever_the_order():
     assert reporting.latest_versions(versions) == {"use-case": ("d2", 2), "class": ("c1", 1)}
 
 
+
+def test_slugify_and_version_numbers():
+    assert reporting.slugify("Shop · Use Case (v2)!") == "shop-use-case-v2"
+    assert reporting.slugify("") == reporting.slugify(None) == reporting.slugify("···") == "diagram"
+    rows = [{"id": "d3", "title": "Shop Class", "created_at": 3}, {"id": "d1", "title": "Shop · Class", "created_at": 1},
+            {"id": "d2", "title": "Shop  class", "created_at": 2}, {"id": "u1", "title": "Use case", "created_at": 9}]
+    assert reporting.diagram_versions(rows) == {"d1": ("shop-class", 1), "d2": ("shop-class", 2),
+                                                "d3": ("shop-class", 3), "u1": ("use-case", 1)}
+    assert reporting.latest_versions(reporting.diagram_versions(rows)) == {"shop-class": ("d3", 3), "use-case": ("u1", 1)}
+
+
+def test_coverage_counts_only_the_latest_version_of_each_diagram(monkeypatch):
+    def st(sid, ref):
+        return {"id": sid, "ref": ref, "text": f"text {ref}", "label": "functional", "source": {"document": "srs.pdf"}}
+
+    statements = [st("s1", "R-001"), st("s2", "R-002"), st("s3", "R-003")]
+    rows = [
+        {"id": "u1", "type": "use_case", "title": "Use Case", "created_at": 1, "statement_ids": ["s1", "s2"]},
+        {"id": "u2", "type": "use_case", "title": "Use Case", "created_at": 2, "statement_ids": ["s1"]},  # newer
+        {"id": "c1", "type": "class", "title": "Class", "created_at": 1, "statement_ids": ["s1"]},
+    ]
+    flags = [{"statement_id": "s2", "type": "ambiguous"}, {"statement_id": "s2", "type": "ambiguous"},
+             {"statement_id": "s2", "type": "conflict"}, {"statement_id": "s3", "type": "incomplete"}]
+    asked = []
+    monkeypatch.setattr(reporting.db, "get_statements", lambda pid: asked.append(("statements", pid)) or statements)
+    monkeypatch.setattr(reporting.db, "diagram_rows", lambda pid: asked.append(("diagrams", pid)) or rows)
+    monkeypatch.setattr(reporting.db, "list_flags", lambda pid, status: asked.append(("flags", pid, status)) or flags)
+
+    cov = reporting.coverage("pr_1")
+    assert asked == [("statements", "pr_1"), ("diagrams", "pr_1"), ("flags", "pr_1", "open")]
+    assert {k: v for k, v in cov.items() if k != "rows"} == {
+        "total": 3, "with_diagrams": 1, "not_represented": 2, "not_represented_refs": ["R-002", "R-003"],
+        "with_open_flags": 2, "with_tests": None}
+    assert cov["rows"][0] == {
+        "id": "s1", "ref": "R-001", "text": "text R-001", "label": "functional", "source": "srs.pdf",
+        "diagrams": [{"id": "u2", "type": "use_case", "title": "Use Case", "version": 2},
+                     {"id": "c1", "type": "class", "title": "Class", "version": 1}],
+        "open_flags": [], "tests": None}
+    assert cov["rows"][1]["diagrams"] == [] and cov["rows"][1]["open_flags"] == ["ambiguous", "conflict"]
+    assert cov["rows"][2]["open_flags"] == ["incomplete"]
+
 def test_report_of_an_archived_project_without_requirements():
     project = {"name": "Shop <b>", "client_name": None, "contact_email": None, "archived_by": "o@example.com",
                "archived_at": dt.datetime(2026, 11, 20, 9, 30, tzinfo=dt.timezone.utc)}
@@ -149,6 +191,16 @@ def test_saved_style_before_the_style_column_exists(monkeypatch):
     monkeypatch.setattr(styling.db, "one", no_column)
     assert styling.saved_style("dg_x") is None
     assert styling.style_for("dg_x") == styling.DEFAULT_STYLE
+
+
+def test_saved_style_read_as_json_or_as_a_mapping(monkeypatch):
+    look = dict(styling.DEFAULT_STYLE, font_size=18)
+    monkeypatch.setattr(styling.db, "one", lambda *args: {"style": look})
+    assert styling.saved_style("dg_x") == look
+    monkeypatch.setattr(styling.db, "one", lambda *args: {"style": '{"font_size": 18}'})
+    assert styling.saved_style("dg_x") == {"font_size": 18}
+    monkeypatch.setattr(styling.db, "one", lambda *args: None)
+    assert styling.saved_style("dg_x") is None
 
 
 def test_unknown_engine_source_is_drawn_unchanged():

@@ -56,4 +56,10 @@ describe('computeCoverage', () => {
     expect(stale.rows[0].status).toBe('out_of_date')
     expect(stale.lastRun).toBeNull()
   })
+
+  it('marks a requirement out of date when any one of its ready cases is', () => {
+    const mixed = computeCoverage([req(3)], [tc(3), tc(3, { freshness: 'out_of_date' })], [])
+    expect(mixed.rows[0].status).toBe('out_of_date')
+    expect(mixed.requirementsWithTests).toBe(1)
+  })
 })

@@ -22,6 +22,16 @@ def test_hard_prerequisites_are_added():
     assert nodes_for(["dfd"]) == {"actors", "processes", "dataflows"}
 
 
+
+def test_hard_prerequisites_are_added_even_when_a_diagram_does_not_list_them(monkeypatch):
+    monkeypatch.setitem(DIAGRAM_NODES, "flows_only", frozenset({"dataflows"}))
+    assert nodes_for(["flows_only"]) == {"actors", "processes", "dataflows"}
+
+
+def test_nodes_without_prerequisites():
+    assert prerequisites("actors", ALL_NODES) == ()
+    assert prerequisites("dataflows", ALL_NODES) == ("actors", "processes")
+
 def test_selected_diagrams_share_nodes():
     assert nodes_for(["use_case", "activity", "state"]) == {"actors", "processes", "interactions"}
 

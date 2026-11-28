@@ -530,6 +530,27 @@ describe('RequirementDesign', () => {
     expect(await screen.findByText('The lower limit must be below the upper one.')).toBeInTheDocument()
   })
 
+  it('shows the stored limit again when the server keeps the old value, so a later blur sends nothing', async () => {
+    designIs(full())
+    const bodies: unknown[] = []
+    server.use(http.patch(`${P}/tests/conditions/:id`, async ({ request }) => {
+      bodies.push(await request.json())
+      return HttpResponse.json(full()) // the change is not applied: the limits stay as they were
+    }))
+    const user = userEvent.setup()
+    wrap(<RequirementDesign projectId="pr_1" requirement={req()} canEdit />)
+    const upper = await screen.findByLabelText('count upper limit')
+    const stored = (upper as HTMLInputElement).value
+    await user.clear(upper)
+    await user.type(upper, '8{Enter}')
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    await waitFor(() => expect(screen.getByLabelText('count upper limit')).toHaveValue(stored))
+    await user.click(screen.getByLabelText('count upper limit'))
+    await user.tab()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(bodies).toHaveLength(1)
+  })
+
   it('edits set values as comma-separated text, and cancels', async () => {
     designIs(full())
     let body: unknown

@@ -1,5 +1,5 @@
 """Drift and naming-consistency logic (core/traceability.py). No database, AI or Kroki needed.
-Run: PYTHONPATH=. python tests_traceability_logic.py"""
+Run: PYTHONPATH=. python tests_traceability_logic.py (or with pytest, as the mutation run does)."""
 from core.traceability import drift_warnings, mentions, naming_issues, rename_in_diagram, shape
 
 
@@ -20,7 +20,7 @@ ROOT_LINES = [('it_lib-uc_issue', 'association', 'it_lib', 'uc_issue', None),
               ('it_mem-uc_return', 'association', 'it_mem', 'uc_return', None)]
 
 
-def check_mentions():
+def test_mentions():
     assert mentions('The librarian issues a book to a member.', 'Issue book')  # endings do not matter
     assert mentions('The librarian issues a book to a member.', 'Librarian')
     assert not mentions('The librarian issues a book to a member.', 'Pay fines')
@@ -28,7 +28,7 @@ def check_mentions():
     assert mentions('A member can return books and pay fines.', 'Return book')
 
 
-def check_drift():
+def test_drift():
     root = shape(ROOT, ROOT_LINES)
     assert drift_warnings(root, root, STATEMENTS) == []  # the generated version itself
 
@@ -61,11 +61,87 @@ def check_drift():
     assert drift_warnings(shape(ROOT, extra), shape(ROOT, extra), STATEMENTS) == []
 
 
+
+def test_word_endings():
+    assert mentions('The clerk is issuing books.', 'Issue book')  # -ing
+    assert mentions('The member returned the book.', 'Return book')  # -ed
+    assert mentions('The clerk uses the scanner.', 'Use scanner')  # -s on a short word
+    assert mentions('Members can borrow books.', 'Member')
+    assert mentions('Buses arrive on time.', 'Bus')
+    assert mentions('Issue book', 'Issue book')  # the same words exactly
+
+
+def test_shape_keeps_only_nodes():
+    kinds = ['include', 'extend', 'relationship', 'data_flow', 'message', 'dependency', 'transition', 'flow',
+             'association']
+    els = [el(f'x{i}', k, k) for i, k in enumerate(kinds)] + [el('a', 'Librarian', 'actor'), el('', 'No id', 'actor'),
+                                                              {'kind': 'class', 'label': 'No id either'}]
+    sh = shape({'elements': els}, [('l1', 'association', 'a', 'b', 'label')])
+    assert list(sh['nodes']) == ['a'] and sh['relations'] == {'l1': ('association', 'a', 'b')}
+    assert shape({}, []) == {'nodes': {}, 'relations': {}}
+
+
+def test_drift_warnings_in_full():
+    root = shape(ROOT, ROOT_LINES)
+    edited = {'elements': [e for e in ROOT['elements'] if e['element_id'] != 'uc_issue']}
+    extra = [ROOT_LINES[1], ('it_lib-uc_return', 'association', 'it_lib', 'uc_return', None)]
+    assert drift_warnings(root, shape(edited, extra), STATEMENTS) == [
+        {'id': 'element_removed:uc_issue:st_1', 'kind': 'element_removed', 'element_id': 'uc_issue', 'label': 'Issue book',
+         'statement_id': 'st_1', 'ref': 'R-001', 'message': 'R-001 calls for "Issue book", but this version no longer has it.'},
+        {'id': 'relationship_added:it_lib-uc_return', 'kind': 'relationship_added', 'element_id': 'it_lib-uc_return',
+         'label': 'association', 'statement_id': None, 'ref': None,
+         'message': '"Librarian" and "Return book" are now connected, but no requirement mentions both.'},
+    ]
+
+
+def test_drift_ignores_assumptions_even_when_linked():
+    assumed = {'elements': ROOT['elements'] + [el('uc_fine', 'Pay fines', refs=['st_2'], assumption=True)]}
+    assert drift_warnings(shape(assumed, ROOT_LINES), shape(ROOT, ROOT_LINES), STATEMENTS) == []
+
+
+def test_drift_checks_every_relationship():
+    extra = ROOT_LINES + [('it_lib-uc_issue-2', 'association', 'it_lib', 'uc_issue', None),  # already there
+                          ('gone-it_mem', 'association', 'gone', 'it_mem', None),  # an end is missing
+                          ('it_lib-it_mem', 'association', 'it_lib', 'it_mem', None),  # new, R-001 mentions both
+                          ('it_lib-uc_return', 'association', 'it_lib', 'uc_return', None)]
+    w = drift_warnings(shape(ROOT, ROOT_LINES), shape(ROOT, extra), STATEMENTS)
+    assert [x['element_id'] for x in w] == ['it_lib-uc_return']
+    # A requirement linked to any element of the saved diagram can justify a new link between two others.
+    hub = {'elements': ROOT['elements'] + [el('uc_desk', 'Desk', refs=['st_3'])]}
+    texts = {**STATEMENTS, 'st_3': {'ref': 'R-003', 'text': 'The librarian helps with every return of a book.'}}
+    assert drift_warnings(shape(hub, ROOT_LINES), shape(hub, extra[2:] + ROOT_LINES), texts) == []
+
+
+def test_relationships_are_matched_by_end_names_not_ids():
+    loose = ROOT_LINES + [('it_lib-uc_return', 'association', 'it_lib', 'uc_return', None)]  # in the generated one
+    renumbered = {'elements': [{**e, 'element_id': 'n_' + e['element_id']} for e in ROOT['elements']]}
+    lines = [(f'n_{i}', k, 'n_' + s_, 'n_' + t_, l) for i, k, s_, t_, l in loose]
+    assert drift_warnings(shape(ROOT, loose), shape(renumbered, lines), STATEMENTS) == []
+    dangling = [('gone-uc_issue', 'association', 'gone', 'uc_issue', None)]
+    assert drift_warnings(shape(ROOT, []), shape(ROOT, dangling), STATEMENTS) == []
+
+
+def test_naming_skips_unnamed_elements_anywhere():
+    a = diagram('dg_1', 'Use case', [el('x', None, 'actor', 'it_lib'), el('y', 'Librarian', 'actor'),
+                                     el('it_lib', 'Librarian', 'actor', 'it_lib')])
+    b = diagram('dg_2', 'Class', [el('it_lib', 'Library staff', 'class', 'it_lib')])
+    assert [n['label'] for n in naming_issues([a, b])[0]['names']] == ['Librarian', 'Library staff']
+
+
+def test_rename_details():
+    d = {'elements': [el('m', "Member's card", 'class', 'it_card')], 'spec': None, 'plantuml_source': None,
+         'svg': "<svg><text>Member's card</text></svg>"}
+    r = rename_in_diagram(d, 'it_card', "Owner's card")
+    assert r['svg'] == "<svg><text>Owner's card</text></svg>" and r['plantuml_source'] is None and r['spec'] is None
+    assert rename_in_diagram({**d, 'svg': None}, 'it_card', 'Card')['svg'] == ''
+    code = 'A:Member\'s card\nB:Member\'s card'
+    assert rename_in_diagram({**d, 'plantuml_source': code}, 'it_card', 'Card')['plantuml_source'] == 'A:Card\nB:Card'
+
 def diagram(did, title, elements, **extra):
     return {'id': did, 'title': title, 'version': 1, 'elements': elements, **extra}
 
 
-def check_naming():
+def test_naming():
     a = diagram('dg_1', 'Use case', [el('it_lib', 'Librarian', 'actor', 'it_lib'), el('uc', 'Issue book')])
     b = diagram('dg_2', 'Class', [el('it_lib', 'Library staff', 'class', 'it_lib'), el('c2', 'Loan', 'class', 'it_loan')])
     c = diagram('dg_3', 'DFD', [el('x', 'Librarian', 'actor', 'it_lib2'), el('y', 'Loan', 'class', 'it_loan')])
@@ -76,7 +152,7 @@ def check_naming():
     assert naming_issues([a, diagram('dg_4', 'Again', [el('q', '  Librarian ', 'actor', 'it_lib')])]) == []  # spacing only
 
 
-def check_rename():
+def test_rename():
     d = {'elements': [el('it_lib', 'Library staff', 'actor', 'it_lib', ['st_1']), el('uc', 'Issue book', 'use_case')],
          'spec': {'actors': [{'id': 'it_lib', 'name': 'Library staff'}], 'usecases': [{'id': 'uc', 'name': 'Issue book'}]},
          'plantuml_source': '@startuml\nactor "Library staff" as A\nusecase "Issue book" as U\nA --> U\n@enduml',
@@ -96,8 +172,9 @@ def check_rename():
 
 
 if __name__ == '__main__':
-    check_mentions()
-    check_drift()
-    check_naming()
-    check_rename()
+    for test in (test_mentions, test_drift, test_naming, test_rename, test_word_endings, test_shape_keeps_only_nodes,
+                 test_drift_warnings_in_full, test_drift_ignores_assumptions_even_when_linked,
+                 test_drift_checks_every_relationship, test_relationships_are_matched_by_end_names_not_ids,
+                 test_naming_skips_unnamed_elements_anywhere, test_rename_details):
+        test()
     print('traceability logic test passed')

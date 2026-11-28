@@ -247,8 +247,7 @@ def analyze_requirements(requirements: List[RequirementInput] | List[Dict[str, A
             if pair_key in seen_conflict_pairs:
                 continue
             seen_conflict_pairs.add(pair_key)
-        if category_name in summary:
-            summary[category_name] += 1
+        summary[category_name] += 1  # the summary has a key for each of the three flag types
         overview.append(f"{', '.join([flag.requirement_id, *flag.related_requirement_ids])}: {category_name}")
 
     return QualityCheckResponse(overview=overview, total_flags=len(unique_flags), summary=summary, flags=unique_flags)

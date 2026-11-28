@@ -152,7 +152,8 @@ export function buildDrafts(
     }
   }
 
-  for (const c of sets) {
+  for (const c of conditions.filter((x) => x.kind === 'set')) {
+    // every set, including one that lists only invalid values
     for (const bad of c.invalid_values) {
       drafts.push({
         title: `${c.name} = ${bad} (not in the set) → rejected`,
