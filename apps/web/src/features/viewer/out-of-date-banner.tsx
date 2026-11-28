@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { typeLabel } from '@/features/generate/diagram-types'
 
-/** FR17c: after a requirement changes, says which diagrams no longer match and offers to draw them again. "Later" hides
+/** After a requirement changes, says which diagrams no longer match and offers to draw them again. "Later" hides
  * it until the next change; the Out of date badges stay on the diagrams, and only a new generation clears them. */
 export function OutOfDateBanner({ projectId, confirmed, canGenerate }: { projectId: string; confirmed: boolean; canGenerate: boolean }) {
   const { data } = useDiagrams(projectId)

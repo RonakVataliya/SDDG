@@ -71,7 +71,7 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
       return toSession(data.session)!
     },
     async signOut() {
-      // FR28d: 'global' revokes the refresh token on the server, not just the local copy.
+      // 'global' revokes the refresh token on the server, not just the local copy.
       await client.auth.signOut({ scope: 'global' })
     },
     async resendVerification(email) {

@@ -1,4 +1,4 @@
-/** Raj: admin Feedback page (FR27c). Only issue reports show, never plain comments; filter by status; close a report;
+/** Raj: admin Feedback page. Only issue reports show, never plain comments; filter by status; close a report;
  * a non-administrator is refused. */
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -29,7 +29,7 @@ function seedReports() {
 
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 
-describe('FR27c admin Feedback page', () => {
+describe('Admin Feedback page', () => {
   beforeEach(() => {
     resetAdminMock()
     makeAdmin('dev@sddg.test')

@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-/** Pasted text counts as 1 page per 3,000 characters, rounded up (FR3 page definition, A21). */
+/** Pasted text counts as 1 page per 3,000 characters, rounded up. */
 export const CHARS_PER_PAGE = 3000
 export const MAX_PROJECT_PAGES = 100
 export const MAX_DOCUMENTS_PER_PROJECT = 15

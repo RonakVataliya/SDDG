@@ -1,4 +1,4 @@
-"""Invitations (FR24a) and the bell: invite, list, revoke, accept from the bell and by link, expiry, administrators.
+"""Invitations and the bell: invite, list, revoke, accept from the bell and by link, expiry, administrators.
 
 Runs against the Postgres in DATABASE_URL with no AI or Kroki calls. Uses throwaway users and deletes what it
 creates. Needs migrations 0010 and 0011 (or schema.sql). Run: python tests_invitations.py
@@ -63,7 +63,7 @@ def check_invite_rules(client, pid):
     assert days == 7, days
     assert client.post(url, headers=owner, json={'email': INVITEE}).status_code == 409  # one open invitation each
 
-    # FR22: the Activity tab shows "<who> invited <email> as <Role>", so the detail carries the role and the
+    # The Activity tab shows "<who> invited <email> as <Role>", so the detail carries the role and the
     # address. IDs and small values only, and nothing longer than log_event accepts.
     logged = sql("SELECT action, detail FROM activity_log WHERE target=%s AND action='member.invited'", inv['id'])
     assert len(logged) == 1, logged

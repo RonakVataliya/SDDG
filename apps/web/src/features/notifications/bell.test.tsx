@@ -10,7 +10,7 @@ import { seedDiagram, seedInvitation, seedOthersProject, seedProject } from '@/t
 configure({ asyncUtilTimeout: 5000 })
 vi.setConfig({ testTimeout: 20000 })
 
-describe('FR24a invitations in the bell', () => {
+describe('Invitations in the bell', () => {
   it('shows an invitation, accepts it, and opens the project with the invited role', async () => {
     seedOthersProject()
     seedInvitation({ role: 'editor' })
@@ -53,7 +53,7 @@ describe('FR24a invitations in the bell', () => {
   })
 })
 
-describe('FR24a invitation link', () => {
+describe('Invitation link', () => {
   it('joins the project when the copied link is opened', async () => {
     seedOthersProject()
     const inv = seedInvitation({ role: 'viewer' })
@@ -109,7 +109,7 @@ describe('#36 generation finished or failed', () => {
   })
 })
 
-describe('FR32 an @mention in a comment', () => {
+describe('An @mention in a comment', () => {
   /** What the API writes: IDs and the target's short label, never the comment's text. */
   function seedMention(over: Record<string, string> = {}) {
     seedProject()

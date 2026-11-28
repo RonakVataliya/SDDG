@@ -25,7 +25,7 @@ function editVersion(change: (m: UseCaseModel) => UseCaseModel, instruction = 'R
   return row
 }
 
-describe('FR17d drift warning', () => {
+describe('Drift warning', () => {
   it('warns when an edit removes an element a requirement calls for', async () => {
     seedDiagram()
     const edited = editVersion((m) => ({ ...m, cases: m.cases.filter((c) => c.name !== 'Issue book') }))
@@ -42,7 +42,7 @@ describe('FR17d drift warning', () => {
   })
 
   it('clears the banner when the requirement is saved, without leaving the page', async () => {
-    // FR17d is recomputed from the current requirements, so saving one on the Review page has to refetch the
+    // Drift is recomputed from the current requirements, so saving one on the Review page has to refetch the
     // warning for a diagram already on screen. Without that invalidation the banner would sit there until a reload.
     seedDiagram()
     const edited = editVersion((m) => ({ ...m, cases: m.cases.filter((c) => c.name !== 'Issue book') }))
@@ -83,7 +83,7 @@ describe('FR17d drift warning', () => {
   })
 })
 
-describe('FR17e naming consistency', () => {
+describe('Naming consistency', () => {
   /** A second diagram that calls the same model item (it_1) something else. */
   function seedSecondDiagram(actorName: string, actorId = 'it_1') {
     const model: UseCaseModel = {

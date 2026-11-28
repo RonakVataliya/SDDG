@@ -1,5 +1,5 @@
 import { PlusIcon, SearchIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { TestCase } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { useTestCases, useTestRequirements } from '@/api/queries'
@@ -34,6 +34,12 @@ export function CasesTab({ projectId }: { projectId: string }) {
       (!query.trim() || `${c.number} ${c.statement_ref} ${c.title}`.toLowerCase().includes(query.trim().toLowerCase())),
   )
   const open = all.find((c) => c.id === openId) ?? null
+  // If the case being edited disappears (deleted by someone else), close the edit dialog instead of letting it
+  // turn into the add form
+  const editGone = dialog === 'edit' && !open
+  useEffect(() => {
+    if (editGone) setDialog(null)
+  }, [editGone])
 
   if (cases.isPending) return <PageLoading label="Loading test cases" />
   if (cases.isError)
@@ -100,14 +106,14 @@ export function CasesTab({ projectId }: { projectId: string }) {
         )}
       </section>
       {open && <CaseDetail c={open} canEdit={canEdit} onEdit={() => setDialog('edit')} onClose={() => setOpenId(null)} />}
-      {dialog && requirements.data && (
+      {dialog && !editGone && requirements.data && (
         <CaseDialog
           key={dialog === 'edit' ? open?.id : 'add'}
           projectId={projectId}
           open
           onOpenChange={(o) => !o && setDialog(null)}
           requirements={requirements.data.requirements}
-          existing={dialog === 'edit' ? (open ?? undefined) : undefined}
+          existing={dialog === 'edit' ? open! : undefined} // editGone is false here, so the edited case exists
         />
       )}
     </div>

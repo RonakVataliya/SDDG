@@ -1,4 +1,4 @@
-"""Comments and issue reports (FR32, FR27a-b). Ronak owns the project, Priya is an Editor, Karan a Viewer, Sam owns
+"""Comments and issue reports. Ronak owns the project, Priya is an Editor, Karan a Viewer, Sam owns
 another project. Karan (a Viewer) can comment; he can resolve his own thread but not Priya's; Priya can resolve anyone's.
 A target of another project is 404, an empty or too long comment and a mention of a non-member are 422. Issue reports:
 Ronak sees all of them, Priya and Karan only their own, and a plain comment is never a report. The activity log names

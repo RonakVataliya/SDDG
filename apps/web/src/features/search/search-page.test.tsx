@@ -13,7 +13,7 @@ async function searchFor(text: string) {
   return user
 }
 
-describe('FR26 search page', () => {
+describe('Search page', () => {
   it('finds a diagram by one of its element labels', async () => {
     seedDiagram() // diagram "Library system · Use Case" containing "Issue book"
     const user = userEvent.setup()

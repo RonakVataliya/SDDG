@@ -69,7 +69,7 @@ function Issue({ projectId, issue, canApply }: { projectId: string; issue: Namin
 }
 
 /**
- * FR17e: the same model item labelled differently on different diagrams. Items are matched by model item ID, so two
+ * The same model item labelled differently on different diagrams. Items are matched by model item ID, so two
  * different items that happen to share a name are never flagged.
  *
  * Renaming writes a new version of every diagram that disagrees, so it needs Editor. A Viewer is shown the

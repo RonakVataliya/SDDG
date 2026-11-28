@@ -1,4 +1,4 @@
--- 0015 Admin and activity log (FR22, FR23): admin flag, deactivation and last-seen on users; the activity log.
+-- 0015 Admin and activity log: admin flag, deactivation and last-seen on users; the activity log.
 -- Also in schema.sql; here so a database made from an older schema.sql gets it. Safe to run again.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deactivated_at timestamptz;

@@ -1,4 +1,4 @@
-/** MOCK ONLY. The project Activity tab (FR22): the same filters, paging and rules as apps/api/routers/activity.py, over a
+/** MOCK ONLY. The project Activity tab: the same filters, paging and rules as apps/api/routers/activity.py, over a
  * fixed log. The mock signs in one person at a time and that person owns the project, so only Owners ever get here. */
 import { HttpResponse, http, type HttpResponseResolver } from 'msw'
 import type { ActivityEvent } from '@/api/client'

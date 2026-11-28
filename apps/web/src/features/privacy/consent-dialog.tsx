@@ -12,8 +12,8 @@ import { formatDate } from '@/lib/utils'
 import { AI_SECTION_VERSION, aiSection, POLICY_DATE, POLICY_VERSION } from './policy'
 
 /**
- * NFR5d. Shown before requirement text is sent to the AI provider for the first time, and again whenever the
- * AI section of the policy changes. The server also refuses submissions without consent (X8), so this is not
+ * Shown before requirement text is sent to the AI provider for the first time, and again whenever the
+ * AI section of the policy changes. The server also refuses submissions without consent, so this is not
  * the only gate.
  */
 export function ConsentDialog({
@@ -33,9 +33,10 @@ export function ConsentDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        onOpenChange(o)
-        if (!o) setAgreed(false)
+      // The dialog has no trigger, so it only ever reports closing (Esc, outside click, the X button)
+      onOpenChange={() => {
+        onOpenChange(false)
+        setAgreed(false)
       }}
     >
       <DialogContent className="max-w-xl">

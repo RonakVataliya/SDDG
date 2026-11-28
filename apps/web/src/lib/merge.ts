@@ -1,4 +1,4 @@
-/** Word-level text merging for the edit conflict dialog (FR24f). Text is split into words, punctuation marks and the
+/** Word-level text merging for the edit conflict dialog. Text is split into words, punctuation marks and the
  * spaces between them, so joining the tokens back gives the exact text. */
 
 export type Token = { text: string; changed: boolean }

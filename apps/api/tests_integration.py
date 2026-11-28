@@ -124,7 +124,7 @@ class FakeAIClient:
 
 
 def check_job_slots():
-    """NFR9a: a 6th job waits until one of the 5 running jobs finishes."""
+    """A 6th job waits until one of the 5 running jobs finishes."""
     running, peak = 0, 0
 
     async def worker(_):

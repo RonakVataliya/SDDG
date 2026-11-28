@@ -1,4 +1,4 @@
--- 0008 Input methods and validation (FR1, FR2, FR3): uploaded PDF/DOCX documents, the original FR/NFR ID and
+-- 0008 Input methods and validation: uploaded PDF/DOCX documents, the original FR/NFR ID and
 -- user-story fields of each statement, and the document an extraction job came from.
 -- Also in schema.sql; here so a database made from an older schema.sql gets it. Safe to run again.
 ALTER TABLE statements ADD COLUMN IF NOT EXISTS source_label text;  -- original ID from the input, e.g. FR-001

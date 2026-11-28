@@ -1,4 +1,4 @@
-"""FR17d drift and FR17e naming logic (core/traceability.py). No database, AI or Kroki needed.
+"""Drift and naming-consistency logic (core/traceability.py). No database, AI or Kroki needed.
 Run: PYTHONPATH=. python tests_traceability_logic.py"""
 from core.traceability import drift_warnings, mentions, naming_issues, rename_in_diagram, shape
 

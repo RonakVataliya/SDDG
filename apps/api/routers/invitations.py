@@ -1,4 +1,4 @@
-"""Invitations (FR24a): invite by email, list and revoke open invitations (Owners and administrators), accept an
+"""Invitations: invite by email, list and revoke open invitations (Owners and administrators), accept an
 invitation from the bell or through its link (the person invited)."""
 from typing import Literal
 

@@ -1,4 +1,4 @@
-# FE DRAFT of the H1 / X16 contract — NOT the source of truth.
+# FE DRAFT of the API contract — NOT the source of truth.
 # The frontend's stubs (src/mocks) and generated types (src/api/schema.d.ts) are built from this file
 # until the backend publishes its FastAPI OpenAPI schema. Then run:
 #   OPENAPI_URL=https://<api-host>/openapi.json npm run gen:api
@@ -19,11 +19,11 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } } }
   /me/consent:
     get:
-      summary: Current AI-processing consent (NFR5d)
+      summary: Current AI-processing consent
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Consent' } } } }
     post:
-      summary: Record consent with timestamp and policy version (X8)
+      summary: Record consent with timestamp and policy version
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ConsentCreate' } } }
@@ -31,13 +31,13 @@ paths:
         '201': { description: Recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Consent' } } } }
   /projects:
     get:
-      summary: Projects the caller is a member of (FR3c)
+      summary: Projects the caller is a member of
       responses:
         '200':
           description: OK
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Project' } } } }
     post:
-      summary: Create a project; the creator becomes Owner (FR3a)
+      summary: Create a project; the creator becomes Owner
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ProjectCreate' } } }
@@ -50,7 +50,7 @@ paths:
     get:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Project' } } } }
-        '404': { description: Not found or no access (NFR4), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: Not found or no access, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     patch:
       summary: Rename the project (Owner only; other members get 404)
       requestBody:
@@ -122,7 +122,7 @@ paths:
   /projects/{project_id}/members:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: Everyone in the project with their role and join date (any member, FR24c)
+      summary: Everyone in the project with their role and join date (any member)
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Member' } } } } }
         '404': { description: Not a member, or no such project }
@@ -147,7 +147,7 @@ paths:
         '403': { description: Not an Owner, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: Not a member, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: Would leave the project without an Owner, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  # --- Raj: comments and issue reports (FR32, FR27a-b) ---
+  # --- Raj: comments and issue reports ---
   /projects/{project_id}/comments:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
@@ -188,17 +188,17 @@ paths:
   /projects/{project_id}/inputs:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
-      summary: Submit pasted requirement text (FR1a) and start extraction
+      summary: Submit pasted requirement text and start extraction
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/InputCreate' } } }
       responses:
         '202': { description: Extraction queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
-        '403': { description: No AI consent recorded (X8), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: No AI consent recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/statements:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: Requirement statements R-001… (FR4g)
+      summary: Requirement statements R-001…
       responses:
         '200':
           description: OK
@@ -220,7 +220,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RequirementStatement' } } } }
         '403': { description: A Viewer cannot edit requirements, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: Someone saved since base_revision; nothing was overwritten (Raj, FR24f), content: { application/json: { schema: { $ref: '#/components/schemas/StatementConflict' } } } }
+        '409': { description: Someone saved since base_revision; nothing was overwritten (Raj), content: { application/json: { schema: { $ref: '#/components/schemas/StatementConflict' } } } }
     delete:
       responses:
         '204': { description: Deleted }
@@ -260,7 +260,7 @@ paths:
   /projects/{project_id}/items:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: Extracted items, paginated (FR5a)
+      summary: Extracted items, paginated
       parameters:
         - { name: category, in: query, schema: { $ref: '#/components/schemas/ItemCategory' } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
@@ -272,7 +272,7 @@ paths:
       - { $ref: '#/components/parameters/ProjectId' }
       - { name: item_id, in: path, required: true, schema: { type: string } }
     patch:
-      summary: Edit an item; origin becomes user-edited (FR5b) and confirmation is cleared (FR5e)
+      summary: Edit an item; origin becomes user-edited and confirmation is cleared
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/ItemUpdate' } } }
@@ -281,23 +281,23 @@ paths:
   /projects/{project_id}/confirmation:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
-      summary: Confirm the current extraction (FR5e)
+      summary: Confirm the current extraction
       responses:
         '201': { description: Confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Project' } } } }
   /projects/{project_id}/generations:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     post:
-      summary: Start a generation run with a locked diagram-type selection (FR9d)
+      summary: Start a generation run with a locked diagram-type selection
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/GenerationCreate' } } }
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
-        '409': { description: Extraction not confirmed (FR5e), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Extraction not confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/coverage:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: Requirement coverage (FR20, any member); only the latest version of each diagram counts
+      summary: Requirement coverage (any member); only the latest version of each diagram counts
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RequirementCoverage' } } } }
   /projects/{project_id}/report.html:
@@ -346,7 +346,7 @@ paths:
       summary: AI draft of the section from the confirmed requirements; on success it replaces the content as a draft
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
-        '403': { description: No AI consent recorded (X8), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: No AI consent recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'Requirements not confirmed, section locked, or a draft already running', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/design/{kind}:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }, { $ref: '#/components/parameters/DesignKind' }]
@@ -387,7 +387,7 @@ paths:
   /jobs/{job_id}:
     parameters: [{ name: job_id, in: path, required: true, schema: { type: string } }]
     get:
-      summary: Job status, polled by the progress indicator (FR10g)
+      summary: Job status, polled by the progress indicator
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
   /diagrams/{diagram_id}:
@@ -409,7 +409,7 @@ paths:
   /diagrams/{diagram_id}/export:
     parameters: [{ $ref: '#/components/parameters/DiagramId' }]
     get:
-      summary: The rendered diagram as PNG (shown in the viewer; FR18a — 2x, capped at 8000 px), SVG or PDF, downloaded by Export. Pictures are drawn with the diagram's saved style (#38).
+      summary: The rendered diagram as PNG (shown in the viewer; 2x, capped at 8000 px), SVG or PDF, downloaded by Export. Pictures are drawn with the diagram's saved style (#38).
       parameters:
         - { name: format, in: query, required: true, schema: { type: string, enum: [png, svg, pdf, source] } }
       responses:
@@ -469,7 +469,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/CriteriaJobCreate' } } }
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
-        '403': { description: No AI consent recorded (X8), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: No AI consent recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: A Tests job is already running for this project, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: Unknown requirement, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/tests/conditions/{condition_id}:
@@ -504,7 +504,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/StepJobCreate' } } }
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
-        '403': { description: No AI consent recorded (X8), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: No AI consent recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: No kept draft cases to write, or a Tests job is already running, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/tests/cases:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
@@ -660,7 +660,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdminErrorPage' } } } }
         '403': { description: Not an administrator, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  # --- Raj: admin Feedback page (FR27c) ---
+  # --- Raj: admin Feedback page ---
   /admin/feedback:
     get:
       summary: Issue reports from every project, newest first, 25 per page; filter open or resolved. Only what members sent as an issue report (administrators only, else 403)
@@ -682,7 +682,7 @@ paths:
   /projects/{project_id}/activity:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: The project's activity log (FR22), newest first, 25 per page. Owners and administrators only (Editor or Viewer 403, not a member 404). IDs and small values only, never requirement text.
+      summary: The project's activity log, newest first, 25 per page. Owners and administrators only (Editor or Viewer 403, not a member 404). IDs and small values only, never requirement text.
       parameters:
         - { name: group, in: query, required: false, schema: { type: string, enum: [all, members, requirements, diagrams, comments], default: all } }
         - { name: actor, in: query, required: false, schema: { type: string, maxLength: 200 }, description: Only this person's actions (a user id from actors) }
@@ -693,7 +693,7 @@ paths:
         '404': { description: Not a member, or no such project }
   /notifications:
     get:
-      summary: The bell (FR24a, FR32). Newest 50 notifications and the unread count.
+      summary: The bell. Newest 50 notifications and the unread count.
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationList' } } } }
   /notifications/unread-count:
@@ -720,7 +720,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Invitation' } } } } }
     post:
-      summary: Invite someone by email (FR24a). Owners and administrators only; expires after 7 days.
+      summary: Invite someone by email. Owners and administrators only; expires after 7 days.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/InvitationCreate' } } }
@@ -759,13 +759,13 @@ paths:
   /diagrams/{diagram_id}/drift:
     parameters: [{ $ref: '#/components/parameters/DiagramId' }]
     get:
-      summary: FR17d. How this version of an edited diagram drifted from the requirements (nothing is stored)
+      summary: How this version of an edited diagram drifted from the requirements (nothing is stored)
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Drift' } } } }
   /projects/{project_id}/traceability/naming:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
-      summary: FR17e. Model items the latest version of each diagram names differently (matched by model item ID)
+      summary: Model items the latest version of each diagram names differently (matched by model item ID)
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NamingReport' } } } }
   /projects/{project_id}/traceability/naming/apply:
@@ -876,7 +876,7 @@ components:
       type: object
       required: [confirm_name]
       properties: { confirm_name: { type: string, maxLength: 200, description: The project's exact name } }
-    # --- Raj: comments and issue reports (FR32, FR27a-b) ---
+    # --- Raj: comments and issue reports ---
     CommentTargetType: { type: string, enum: [statement, diagram, project] }
     CommentCreate:
       type: object
@@ -885,7 +885,7 @@ components:
         target_type: { $ref: '#/components/schemas/CommentTargetType' }
         target_id: { type: string, description: 'A requirement id, a diagram version id, or the project id' }
         body: { type: string, maxLength: 2200, description: '1 to 2000 characters after trimming' }
-        is_issue_report: { type: boolean, description: 'Send as an issue report (FR27a)' }
+        is_issue_report: { type: boolean, description: 'Send as an issue report' }
         mentions: { type: array, items: { type: string }, description: User ids of project members picked with @ }
     Comment:
       type: object
@@ -956,10 +956,10 @@ components:
       properties:
         text: { type: string, maxLength: 2000 }
         label: { type: [string, 'null'], enum: [functional, non_functional, user_story, constraint, unknown, null] }
-        # Raj: edit conflict check (FR24f)
+        # Raj: edit conflict check
         base_revision: { type: integer, minimum: 1, description: 'The revision this edit was based on; a newer stored revision answers 409. Optional: without it the save works as before' }
         resolves_conflict: { type: boolean, description: 'This save resolves an edit conflict (recorded in the activity log); false when left out' }
-    # Raj: edit conflict check (FR24f)
+    # Raj: edit conflict check
     StatementConflict:
       type: object
       description: 'A save based on an older revision. Nothing was overwritten; the editor shows the current version next to the change'
@@ -1060,7 +1060,7 @@ components:
         parent_id: { type: [string, 'null'], description: The version this one was edited from; null for a fresh generation }
         instruction: { type: [string, 'null'], description: The edit request that produced this version; null for a fresh generation }
         revision: { type: integer, minimum: 1, description: 1 for a fresh generation; each edited version is its parent's revision plus one }
-        out_of_date: { type: boolean, description: 'FR17c: a requirement this diagram draws was edited or deleted after it was drawn (set by the server, in the list only). Stays true until a new generation of this diagram type is made; editing the diagram does not clear it.' }
+        out_of_date: { type: boolean, description: 'A requirement this diagram draws was edited or deleted after it was drawn (set by the server, in the list only). Stays true until a new generation of this diagram type is made; editing the diagram does not clear it.' }
     DiagramElement:
       type: object
       required: [element_id, kind, label, statement_ids]
@@ -1690,7 +1690,7 @@ components:
         lock_minutes: { type: integer, nullable: true }
     AdminErrorType: { type: string, enum: [api, job, ai, rate_limit], description: 'api = a crash in a route, job = a failed job, ai = a failed AI call' }
     AdminErrorSeverity: { type: string, enum: [error, warning] }
-    # --- Raj: admin Feedback page (FR27c) ---
+    # --- Raj: admin Feedback page ---
     AdminFeedback:
       type: object
       required: [id, report, on, target_type, target_id, project_id, project_name, from, status, resolved_by, resolved_at, at]

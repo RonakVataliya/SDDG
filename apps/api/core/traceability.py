@@ -1,4 +1,4 @@
-"""Traceability checks over stored diagrams (FR17d drift warning, FR17e naming consistency). Plain code over rows,
+"""Traceability checks over stored diagrams (drift warning, naming consistency). Plain code over rows,
 no AI and no database, so it is tested without either (tests_traceability_logic.py).
 
 Nothing here is stored: a warning exists exactly while its condition holds, so it clears by itself when the edit
@@ -33,7 +33,7 @@ def norm(label):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# FR17d: a manual edit that drifted away from the requirements
+# A manual edit that drifted away from the requirements
 # ---------------------------------------------------------------------------------------------------------------
 
 def shape(diagram, lines):
@@ -93,7 +93,7 @@ def drift_warnings(root, current, statements):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# FR17e: the same model item named differently on different diagrams
+# The same model item named differently on different diagrams
 # ---------------------------------------------------------------------------------------------------------------
 
 def naming_issues(diagrams):

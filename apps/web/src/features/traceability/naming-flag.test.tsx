@@ -40,7 +40,7 @@ function renderFlag(role: Role) {
   )
 }
 
-describe('FR17e who may apply a name', () => {
+describe('Who may apply a name', () => {
   it('offers the rename to an Editor', async () => {
     seedDiagram()
     seedDisagreement()

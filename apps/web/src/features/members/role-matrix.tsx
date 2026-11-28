@@ -1,4 +1,4 @@
-/** "What each role can do" (FR24c): the same rules require_role enforces on the server, in plain words. */
+/** "What each role can do": the same rules require_role enforces on the server, in plain words. */
 const ROWS: { label: string; viewer: boolean; editor: boolean; owner: boolean }[] = [
   { label: 'Read requirements and diagrams', viewer: true, editor: true, owner: true },
   { label: 'Comment and export', viewer: true, editor: true, owner: true },

@@ -148,7 +148,7 @@ const FRAMED = ['tests', 'design', 'backlog', 'coverage', 'search', 'members', '
 
 export type WorkspaceContext = { project: Project }
 export const useWorkspace = () => useOutletContext<WorkspaceContext>()
-/** FR24e: Editors and Owners change things; a Viewer reads, comments and exports. The server refuses the rest (403). */
+/** Editors and Owners change things; a Viewer reads, comments and exports. The server refuses the rest (403). */
 export const useCanEdit = () => useWorkspace().project.role !== 'viewer'
 
 export function WorkspaceLayout() {

@@ -94,7 +94,7 @@ NEEDS = {"view": "viewer", "edit": "editor", "own": "owner"}
 
 
 def require_project(project_id, user, need="view"):
-    """The project, if the caller's role allows `need` (FR24e): "view" any member, "edit" an Editor or Owner, "own"
+    """The project, if the caller's role allows `need`: "view" any member, "edit" an Editor or Owner, "own"
     an Owner only. A non-member gets 404 (as if it did not exist), a member whose role is too low gets 403."""
     return require_role(project_id, user, NEEDS[need])
 
@@ -113,7 +113,7 @@ ROLE_RANK = {role: rank for rank, role in enumerate(db.ROLES)}
 
 
 def require_role(project_id, user, min_role):
-    """FR24e: the project, with the caller's role in project["role"], if that role is at least min_role.
+    """The project, with the caller's role in project["role"], if that role is at least min_role.
 
     Not a member: 404, the same answer as a project that does not exist, so nobody can tell it is there.
     A member whose role is too low: 403. A System Administrator counts as owner (db.project_with_role)."""
@@ -364,7 +364,7 @@ def store_diagram(project_id, title, result, actors, processes, **extra):
 # Asynchronous Background Workers
 # ============================================================================
 
-# NFR9a: at most 5 jobs call the AI service at once (free-tier LLM rate limits); the 6th waits as "queued"
+# At most 5 jobs call the AI service at once (free-tier LLM rate limits); the 6th waits as "queued"
 # and GET /jobs/{id} reports its place in line.
 JOB_SLOTS = asyncio.Semaphore(5)
 
@@ -402,7 +402,7 @@ async def extraction_worker(
     """Requirements-first: the AI service only splits the text into numbered requirements here (fast).
     Building blocks (actors, entities, …) are extracted later, for the diagrams the user picks.
 
-    FR1/FR2: the text may come from pasted input or an uploaded document (document_id). Original FR/NFR IDs and
+    The text may come from pasted input or an uploaded document (document_id). Original FR/NFR IDs and
     user-story fields are attached to the split statements; if the AI service is unavailable or finds nothing,
     a local rule-based splitter is used instead."""
     try:
@@ -428,7 +428,7 @@ async def extraction_worker(
                 await ai.start(est_tokens=len(text) // 3 + 3000)
                 result = await ai.post("/extraction/split", {"text": text, "project_name": project_name})
         except AIBusyTimeout:
-            raise  # the provider is rate-limited: fail with the "busy" message (NFR9a), don't fall back
+            raise  # the provider is rate-limited: fail with the "busy" message, don't fall back
         except Exception as ai_err:
             logger.warning("AI split call failed (%s); attempting local rule-based extraction fallback", ai_err)
 
@@ -814,7 +814,7 @@ async def upload_document(
     file: UploadFile | None = File(None),  # optional here so require_project answers 404 before a missing file answers 422
     user: User = Depends(get_current_user),
 ):
-    """Uploads and validates a PDF or DOCX document (FR1b/c, FR2) and queues extraction."""
+    """Uploads and validates a PDF or DOCX document and queues extraction."""
     project = require_project(project_id, user, need="edit")
     if file is None:
         raise HTTPException(status_code=422, detail="No file was uploaded. Send a PDF or DOCX in the 'file' form field.")

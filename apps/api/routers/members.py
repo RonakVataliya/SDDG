@@ -1,4 +1,4 @@
-"""Members page (FR24c): who is in a project, their role, changing a role, removing someone, leaving.
+"""Members page: who is in a project, their role, changing a role, removing someone, leaving.
 
 Any member can see the list; only an Owner changes roles or removes people; anyone can leave. A project always
 keeps at least one Owner. Inviting new people is the invitations story (Triambika); this router only manages

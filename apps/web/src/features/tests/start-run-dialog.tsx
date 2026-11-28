@@ -37,7 +37,8 @@ export function StartRunDialog({
   const ready = (cases.data ?? []).filter((c) => c.status === 'ready' && c.kept)
   const byId = new Map(ready.map((c) => [c.id, c]))
   const chosen = mode === 'pick' ? [...picked] : (selection.data?.[mode].case_ids ?? [])
-  const countOf = (m: RunMode) => (m === 'pick' ? picked.size : (selection.data?.[m].case_ids.length ?? 0))
+  // The hand-picked mode shows a hint instead of a count, so only the server-built selections are counted
+  const countOf = (m: Exclude<RunMode, 'pick'>) => selection.data?.[m].case_ids.length ?? 0
 
   return (
     <Dialog open onOpenChange={onOpenChange}>

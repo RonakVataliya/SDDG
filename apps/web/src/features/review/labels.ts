@@ -11,7 +11,7 @@ export const CATEGORIES: { value: ItemCategory; label: string; plural: string }[
 ]
 export const categoryLabel = Object.fromEntries(CATEGORIES.map((c) => [c.value, c.label])) as Record<ItemCategory, string>
 
-/** Plain-language explanation for each qualifier the extractor can attach (FR4b–f). */
+/** Plain-language explanation for each qualifier the extractor can attach. */
 export const QUALIFIERS: Record<Schemas['ItemQualifier'], { label: string; hint: string }> = {
   minimal: { label: 'Minimal', hint: 'Mentioned but never described in the requirements.' },
   'low-confidence': { label: 'Low confidence', hint: 'This may not be a real process. Check the wording.' },

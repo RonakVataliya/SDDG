@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { ApiError, isWakingError } from '@/api/errors'
 
-/** ~1 min Render cold start → keep retrying every 5 s for up to 2 min before giving up (FR30c). */
+/** ~1 min Render cold start → keep retrying every 5 s for up to 2 min before giving up. */
 const WAKE_RETRY_DELAY = 5_000
 const WAKE_MAX_RETRIES = 24
 

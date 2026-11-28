@@ -1,4 +1,4 @@
-"""Database access for the admin console (FR23): the user list and deactivation. Same pool as core/db.py."""
+"""Database access for the admin console: the user list and deactivation. Same pool as core/db.py."""
 import os
 
 import httpx
@@ -48,11 +48,11 @@ def set_deactivated(user_id, deactivated):
            + " WHERE id = %s", user_id)
 
 
-# ---- Usage (FR25a-c, NFR1) ----
+# ---- Usage ----
 WINDOW_DAYS = 7
 ACTIVE_MINUTES = 15
 STORAGE_LIMIT_BYTES = int(os.getenv("STORAGE_LIMIT_MB", "500")) * 1024 * 1024
-NFR1_MEDIAN_SECONDS, NFR1_P95_SECONDS = 60, 120  # generation time targets
+GENERATION_MEDIAN_TARGET_SECONDS, GENERATION_P95_TARGET_SECONDS = 60, 120  # generation time targets
 _WINDOW = f"now() - interval '{WINDOW_DAYS} days'"  # a constant, never user input
 _RUN_SECONDS = "extract(epoch FROM j.finished_at - j.started_at)"
 _FINISHED_RUNS = (f"FROM jobs j WHERE j.kind = 'generation' AND j.status = 'succeeded' AND j.started_at IS NOT NULL "
@@ -80,7 +80,7 @@ def usage():
         f"THEN ' hit a rate limit, tried ' ELSE ' failed, tried ' END || COALESCE(c.attempts, 1) || ' time(s)', "
         f"c.duration_ms / 1000.0, c.created_at FROM llm_calls c "
         f"WHERE (c.rate_limited > 0 OR c.status = 'error') AND c.created_at > {_WINDOW}"
-        f") e ORDER BY at DESC LIMIT 10", NFR1_P95_SECONDS)
+        f") e ORDER BY at DESC LIMIT 10", GENERATION_P95_TARGET_SECONDS)
     ok = lambda v, target: None if v is None else v <= target  # noqa: E731
     return {
         "window_days": WINDOW_DAYS, "active_window_minutes": ACTIVE_MINUTES,
@@ -92,14 +92,14 @@ def usage():
                    "max_pages_per_project": db.MAX_PAGES_PER_PROJECT},
         "generation": {
             "runs": gen["runs"], "median_seconds": gen["median"], "p95_seconds": gen["p95"],
-            "median_target_seconds": NFR1_MEDIAN_SECONDS, "p95_target_seconds": NFR1_P95_SECONDS,
-            "median_ok": ok(gen["median"], NFR1_MEDIAN_SECONDS), "p95_ok": ok(gen["p95"], NFR1_P95_SECONDS)},
+            "median_target_seconds": GENERATION_MEDIAN_TARGET_SECONDS, "p95_target_seconds": GENERATION_P95_TARGET_SECONDS,
+            "median_ok": ok(gen["median"], GENERATION_MEDIAN_TARGET_SECONDS), "p95_ok": ok(gen["p95"], GENERATION_P95_TARGET_SECONDS)},
         "events": [{"type": e["type"], "description": e["description"], "duration_seconds": e["seconds"], "at": e["at"]}
                    for e in events],
     }
 
 
-# ---- Errors (FR25d) ----
+# ---- Errors ----
 ERROR_TYPES = ("api", "job", "ai", "rate_limit")
 ERROR_SEVERITIES = ("error", "warning")
 
@@ -148,7 +148,7 @@ def settings():
     }
 
 
-# ---- Feedback (FR27c, Raj) ----
+# ---- Feedback (Raj) ----
 # Only what a member chose to send as an issue report (comments.is_issue_report). A plain comment never shows here.
 FEEDBACK_SQL = (
     "SELECT c.id, c.project_id, c.target_type, c.target_id, c.author_id, c.body, c.status, c.resolved_by, c.resolved_at, "

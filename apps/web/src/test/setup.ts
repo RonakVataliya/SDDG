@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
@@ -14,6 +14,10 @@ if (typeof Blob !== 'undefined') {
     configurable: true,
   })
 }
+
+// The mock API answers after short timed delays, and the whole suite runs many files in parallel. The default
+// 1 s wait for findBy/waitFor is too tight on a busy machine, so every test waits up to 5 s for the UI to settle.
+configure({ asyncUtilTimeout: 5000 })
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
 afterEach(() => {

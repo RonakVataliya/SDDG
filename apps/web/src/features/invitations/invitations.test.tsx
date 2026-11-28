@@ -33,7 +33,7 @@ function renderPiece(ui: React.ReactNode) {
 
 afterEach(() => clearToasts())
 
-describe('FR24a invite dialog', () => {
+describe('Invite dialog', () => {
   it('sends an invitation with the chosen role and confirms it', async () => {
     seedProject()
     const user = userEvent.setup()
@@ -82,7 +82,7 @@ describe('FR24a invite dialog', () => {
   })
 })
 
-describe('FR24a pending invitations', () => {
+describe('Pending invitations', () => {
   it('lists an open invitation and revokes it', async () => {
     seedProject()
     seedInvitation({ email: 'priya@example.com', role: 'viewer', invited_by: 'dev@sddg.test' })

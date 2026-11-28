@@ -19,7 +19,7 @@ function expiresIn(iso: string) {
 
 export const inviteLink = (token: string) => `${window.location.origin}/invite?token=${encodeURIComponent(token)}`
 
-/** FR24a: the "Pending invitations" card under Members. Owners can copy an invitation's link or revoke it. */
+/** The "Pending invitations" card under Members. Owners can copy an invitation's link or revoke it. */
 export function PendingInvitations({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const { data, isPending, isError, error } = useInvitations(projectId)
   const revoke = useRevokeInvitation(projectId)

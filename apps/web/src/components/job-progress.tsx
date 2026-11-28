@@ -3,9 +3,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Job } from '@/api/client'
 import { cn } from '@/lib/utils'
 
-const AI_SLOTS = 5 // NFR9a: the API runs at most 5 AI jobs at once
+const AI_SLOTS = 5 // The API runs at most 5 AI jobs at once
 
-/** FR10g: status of a queued/running/failed job (extraction or generation), from polling GET /jobs/{id}. */
+/** Status of a queued/running/failed job (extraction or generation), from polling GET /jobs/{id}. */
 export function JobProgress({ job, title, children }: { job: Job; title: string; children?: ReactNode }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {

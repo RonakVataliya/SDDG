@@ -1,4 +1,4 @@
-/** MOCK ONLY. Notifications bell, invitations (FR24a) and traceability (FR17b/d/e) for the draft contract. */
+/** MOCK ONLY. Notifications bell, invitations and traceability for the draft contract. */
 import { HttpResponse, type HttpResponseResolver } from 'msw'
 import type { components } from '@/api/schema'
 import { advance, getDb, save, uid, type DiagramRow } from './db'
@@ -42,7 +42,7 @@ const state = (): CollabState => {
   db.collab ??= emptyCollab()
   return db.collab
 }
-/** The same store, for the comments mock to add a 'mention' to the bell (FR32). */
+/** The same store, for the comments mock to add a 'mention' to the bell. */
 export const collabState = state
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
@@ -117,7 +117,7 @@ export function acceptedProjects(email: string) {
     })
 }
 
-/* ---------- traceability (FR17b, FR17d, FR17e) ---------- */
+/* ---------- traceability ---------- */
 
 const words = (text: string) => new Set((text.toLowerCase().match(/[a-z0-9]+/g) ?? []).map((w) => w.replace(/(ing|es|ed|s|e)$/, '')))
 const STOP = new Set(['a', 'an', 'the', 'of', 'to', 'for', 'and', 'or', 'in', 'on', 'by', 'with', 'from', 'is', 'are', 'be'])

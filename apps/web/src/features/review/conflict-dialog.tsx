@@ -1,4 +1,4 @@
-/** Raj: edit conflict check (FR24f). Someone saved the requirement after you opened it, so your save was refused and
+/** Raj: edit conflict check. Someone saved the requirement after you opened it, so your save was refused and
  * nothing was overwritten. Their version and your change side by side, changed words highlighted; you keep theirs,
  * go back, or copy your change on top of theirs and save the result as the next revision. */
 import { useState, type ReactNode } from 'react'

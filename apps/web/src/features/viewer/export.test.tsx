@@ -100,7 +100,7 @@ describe('mock PDF writer', () => {
   })
 })
 
-describe('FR18 Export menu', () => {
+describe('Export menu', () => {
   const saved: { name: string; type: string; blob?: Blob }[] = []
   const originalCreate = URL.createObjectURL
   const originalRevoke = URL.revokeObjectURL

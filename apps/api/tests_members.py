@@ -1,4 +1,4 @@
-"""Members page API (FR24c): list members, change a role, remove someone, leave, and always keep an Owner.
+"""Members page API: list members, change a role, remove someone, leave, and always keep an Owner.
 
 Runs against the Postgres in DATABASE_URL (schema.sql applied, including migration 0009) with no AI or Kroki calls.
 Uses throwaway users and deletes what it creates. Run: python tests_members.py

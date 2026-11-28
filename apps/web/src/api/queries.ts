@@ -53,7 +53,7 @@ export const keys = {
   runSelection: (id: string) => ['projects', id, 'tests', 'selection'] as const,
   flags: (id: string) => ['projects', id, 'flags'] as const,
   documents: (id: string) => ['projects', id, 'documents'] as const,
-  // Notifications bell, invitations (FR24a) and traceability (FR17)
+  // Notifications bell, invitations and traceability
   notifications: ['notifications'] as const, // the list and the count below it refresh together
   unread: ['notifications', 'unread'] as const,
   invitations: (id: string) => ['projects', id, 'invitations'] as const,
@@ -62,13 +62,13 @@ export const keys = {
 }
 
 /**
- * FR17d: drift is not stored — it is recomputed from the current requirements on every read. So any change to a
+ * Drift is not stored — it is recomputed from the current requirements on every read. So any change to a
  * requirement, and any new diagram version, can change or clear a banner that is on screen right now. One key per
  * diagram, so this matches every drift query rather than naming a diagram.
  */
 const driftQueries = { predicate: (q: { queryKey: readonly unknown[] }) => q.queryKey[0] === 'diagrams' && q.queryKey[2] === 'drift' }
 
-export const ITEMS_PAGE_SIZE = 200 // FR5a: paginate only above 200 items
+export const ITEMS_PAGE_SIZE = 200 // Paginate only above 200 items
 
 const isActive = (job?: Job | null) => job?.status === 'queued' || job?.status === 'running' || job?.status === 'waiting'
 
@@ -139,7 +139,7 @@ export function useDeleteProject(projectId: string) {
   })
 }
 
-/** FR24c Members page: everyone in the project with their role. */
+/** Members page: everyone in the project with their role. */
 export function useMembers(projectId: string) {
   return useQuery({
     queryKey: keys.members(projectId),
@@ -184,7 +184,7 @@ export function useRemoveMember(projectId: string) {
   })
 }
 
-/** FR20: requirement coverage over the latest diagram versions. */
+/** Requirement coverage over the latest diagram versions. */
 export function useRequirementCoverage(projectId: string) {
   return useQuery({
     queryKey: keys.requirementCoverage(projectId),
@@ -281,7 +281,7 @@ export function useConfirmDesignSection(projectId: string) {
   })
 }
 
-/* ---------- consent (NFR5d) ---------- */
+/* ---------- consent ---------- */
 
 export function useConsent() {
   return useQuery({ queryKey: keys.consent, queryFn: () => unwrap(api.GET('/me/consent')) })
@@ -307,7 +307,7 @@ export function useSubmitInput(projectId: string) {
   })
 }
 
-/* ---------- documents (FR1b/c, FR2) ---------- */
+/* ---------- documents ---------- */
 
 export function useDocuments(projectId: string) {
   return useQuery({
@@ -362,7 +362,7 @@ export function useDeleteDocument(projectId: string) {
 }
 
 
-/** FR10g: poll a job until it finishes. */
+/** Poll a job until it finishes. */
 export function useJob(jobId: string | null | undefined) {
   return useQuery({
     queryKey: keys.job(jobId ?? 'none'),
@@ -372,7 +372,7 @@ export function useJob(jobId: string | null | undefined) {
   })
 }
 
-/* ---------- review (FR5a/b/e) ---------- */
+/* ---------- review ---------- */
 
 export function useStatements(projectId: string) {
   return useQuery({
@@ -387,7 +387,7 @@ function useStatementChange<V>(projectId: string, fn: (v: V) => Promise<unknown>
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    // FR24f: after an edit conflict the list must show the version someone else saved.
+    // After an edit conflict the list must show the version someone else saved.
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'edit_conflict') void qc.invalidateQueries({ queryKey: keys.statements(projectId) })
     },
@@ -398,8 +398,8 @@ function useStatementChange<V>(projectId: string, fn: (v: V) => Promise<unknown>
       void qc.invalidateQueries({ queryKey: keys.project(projectId), exact: true })
       void qc.invalidateQueries({ queryKey: keys.tests(projectId) }) // their test cases may now be Out of date
       void qc.invalidateQueries({ queryKey: keys.design(projectId) }) // design sections citing it may be Out of date
-      void qc.invalidateQueries(driftQueries) // FR17d: a requirement may now match, or stop matching, an edited diagram
-      void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) }) // FR17c: diagrams that draw it are now Out of date
+      void qc.invalidateQueries(driftQueries) // A requirement may now match, or stop matching, an edited diagram
+      void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) }) // Diagrams that draw it are now Out of date
     },
   })
 }
@@ -499,8 +499,8 @@ export function useFlagAction(projectId: string) {
         void qc.invalidateQueries({ queryKey: keys.statements(projectId) })
         void qc.invalidateQueries({ queryKey: keys.items(projectId) })
         void qc.invalidateQueries({ queryKey: keys.project(projectId), exact: true })
-        void qc.invalidateQueries(driftQueries) // FR17d: the fix rewrites the requirement the warning is measured against
-        void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) }) // FR17c
+        void qc.invalidateQueries(driftQueries) // The fix rewrites the requirement the warning is measured against
+        void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) }) // diagrams that drew it are now out of date
       }
     },
   })
@@ -553,7 +553,7 @@ export function useDiagramDetails(diagrams: Diagram[]) {
 export type ExportFormat = paths['/diagrams/{diagram_id}/export']['get']['parameters']['query']['format']
 
 /**
- * FR18a: the backend renders each version from its stored source via Kroki. PNG (2x, capped at 8,000 px) is shown in
+ * The backend renders each version from its stored source via Kroki. PNG (2x, capped at 8,000 px) is shown in
  * the viewer and downloaded as-is; SVG, PDF and the source code are fetched only when picked from the Export menu.
  */
 export function fetchDiagramExport(diagramId: string, format: ExportFormat) {
@@ -647,7 +647,7 @@ export function useReviseDiagram(projectId: string) {
       qc.setQueryData(keys.diagram(diagram.id), diagram)
       void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) })
       void qc.invalidateQueries({ queryKey: keys.project(projectId), exact: true })
-      void qc.invalidateQueries(driftQueries) // FR17d: a new version drifts, or no longer does
+      void qc.invalidateQueries(driftQueries) // A new version drifts, or no longer does
     },
   })
 }
@@ -676,7 +676,7 @@ export function useSaveLayout(projectId: string) {
       qc.setQueryData(keys.diagram(diagram.id), diagram)
       void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) })
       void qc.invalidateQueries({ queryKey: keys.project(projectId), exact: true })
-      void qc.invalidateQueries(driftQueries) // FR17d: a new version drifts, or no longer does
+      void qc.invalidateQueries(driftQueries) // A new version drifts, or no longer does
     },
   })
 }
@@ -901,7 +901,7 @@ export function useAnswerFlag(projectId: string) {
   })
 }
 
-/* ---------- admin console (FR23) ---------- */
+/* ---------- admin console ---------- */
 
 const adminKeys = { me: ['me'] as const, users: (q: string, page: number) => ['admin', 'users', q, page] as const }
 
@@ -927,7 +927,7 @@ export function useSetUserActive() {
   })
 }
 
-/** Usage page: refreshed every minute while the page is open (FR25a). */
+/** Usage page: refreshed every minute while the page is open. */
 export function useAdminUsage() {
   return useQuery({ queryKey: ['admin', 'usage'] as const, queryFn: () => unwrap(api.GET('/admin/usage')), refetchInterval: 60_000 })
 }
@@ -937,7 +937,7 @@ export function useAdminSettings() {
   return useQuery({ queryKey: ['admin', 'settings'] as const, queryFn: () => unwrap(api.GET('/admin/settings')) })
 }
 
-/** Errors page (FR25d): newest first, 25 per page, optionally of one type and/or severity. */
+/** Errors page: newest first, 25 per page, optionally of one type and/or severity. */
 export function useAdminErrors(type: AdminErrorType | '', severity: AdminErrorSeverity | '', page: number) {
   return useQuery({
     queryKey: ['admin', 'errors', type, severity, page] as const,
@@ -946,7 +946,7 @@ export function useAdminErrors(type: AdminErrorType | '', severity: AdminErrorSe
   })
 }
 
-// --- Raj: admin Feedback page (FR27c) ---
+// --- Raj: admin Feedback page ---
 /** Issue reports from every project, newest first, 25 per page; status '' means open and resolved. */
 export function useAdminFeedback(status: 'open' | 'resolved' | '', page: number) {
   return useQuery({
@@ -968,7 +968,7 @@ export function useCloseFeedback() {
 
 export type ActivityGroup = 'all' | 'members' | 'requirements' | 'diagrams' | 'comments'
 
-/** Activity tab (FR22): the project's log, newest first, 25 per page. Owners and administrators only (else 403). */
+/** Activity tab: the project's log, newest first, 25 per page. Owners and administrators only (else 403). */
 export function useProjectActivity(projectId: string, group: ActivityGroup, actor: string, page: number) {
   return useQuery({
     queryKey: [...keys.project(projectId), 'activity', group, actor, page] as const,
@@ -978,7 +978,7 @@ export function useProjectActivity(projectId: string, group: ActivityGroup, acto
   })
 }
 
-/* ---------- notifications bell (FR24a, FR32) ---------- */
+/* ---------- notifications bell ---------- */
 
 export const BELL_POLL_MS = 30_000
 
@@ -1018,7 +1018,7 @@ export function useMarkAllRead() {
   })
 }
 
-/* ---------- invitations (FR24a) ---------- */
+/* ---------- invitations ---------- */
 
 function useJoined() {
   const qc = useQueryClient()
@@ -1076,10 +1076,10 @@ export function useRevokeInvitation(projectId: string) {
   })
 }
 
-/* ---------- traceability (FR17) ---------- */
+/* ---------- traceability ---------- */
 
 
-/** FR17d: how this version drifted from the requirements. Depends on the requirements too, so never cached for long. */
+/** How this version drifted from the requirements. Depends on the requirements too, so never cached for long. */
 export function useDrift(diagramId: string) {
   return useQuery({
     queryKey: keys.drift(diagramId),
@@ -1089,7 +1089,7 @@ export function useDrift(diagramId: string) {
   })
 }
 
-/** FR17e: model items the diagrams name differently. */
+/** Model items the diagrams name differently. */
 export function useNamingIssues(projectId: string) {
   return useQuery({
     queryKey: keys.naming(projectId),
@@ -1120,7 +1120,7 @@ export function useApplyName(projectId: string) {
   })
 }
 
-// --- Raj: comments and issue reports (FR32, FR27a-b) ---------------------------------------------------------------
+// --- Raj: comments and issue reports ---------------------------------------------------------------
 type CommentTargetType = Schemas['CommentTargetType']
 const commentKeys = {
   all: (projectId: string) => ['projects', projectId, 'comments'] as const,

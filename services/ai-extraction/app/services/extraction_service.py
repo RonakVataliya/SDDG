@@ -1,5 +1,5 @@
 """
-Runs the extraction pipeline and assembles the public results, including X11 timing metadata (total duration
+Runs the extraction pipeline and assembles the public results, including timing metadata (total duration
 vs the configured target).
 
 Two entry points:

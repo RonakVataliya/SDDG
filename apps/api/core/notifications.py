@@ -44,7 +44,7 @@ def notify(user_id, type, payload=None):
 
 
 def notify_mentions(project_id, mentioned_ids, author_id, comment_id, target_type, target_id, label):
-    """FR32: tells each person named with @ in a comment, once each, and never the author themselves.
+    """Tells each person named with @ in a comment, once each, and never the author themselves.
 
     IDs and the target's short label only ("R-006", "Use Case diagram v3"), never a word of the comment: the bell
     looks the wording up when it reads. A notification that cannot be written must not make a comment that was

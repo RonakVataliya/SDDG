@@ -1,4 +1,4 @@
-"""The activity log (FR22). Other stories write with: from core.activity import log_event. The Activity tab reads with
+"""The activity log. Other stories write with: from core.activity import log_event. The Activity tab reads with
 list_activity. Rows hold IDs and small values only, never requirement text (core/db.py log_event)."""
 from core import db
 from core.db import log_event  # noqa: F401

@@ -1,4 +1,4 @@
-"""Comments and issue reports (FR32, FR27a-b).
+"""Comments and issue reports.
 
 Any member, a Viewer too, can comment on a requirement, a diagram version or the project, and can tick "Send as an issue
 report". An Editor or Owner can resolve any thread; the author can resolve their own. Issue reports: an Owner (and a
@@ -83,7 +83,7 @@ def list_comments(project_id: str, target_type: TargetType | None = None, target
 
 @router.post("/projects/{project_id}/comments", status_code=201)
 def post_comment(project_id: str, body: CommentCreate, user: User = Depends(get_current_user)):
-    """Any member, a Viewer too (FR32). The target must be in this project, or it is 404 like any unknown id."""
+    """Any member, a Viewer too. The target must be in this project, or it is 404 like any unknown id."""
     require_project(project_id, user)
     text = body.body.strip()
     if not text:
@@ -120,7 +120,7 @@ def resolve_comment(project_id: str, comment_id: str, user: User = Depends(get_c
 
 @router.get("/projects/{project_id}/reports")
 def list_reports(project_id: str, user: User = Depends(get_current_user)):
-    """Issue reports only (FR27b), newest first. An Owner or System Administrator sees all; anyone else their own."""
+    """Issue reports only, newest first. An Owner or System Administrator sees all; anyone else their own."""
     project = require_project(project_id, user)
     rows = store.reports(project_id, None if project["role"] == "owner" else user.id)
     labels = labels_for(project_id, rows)

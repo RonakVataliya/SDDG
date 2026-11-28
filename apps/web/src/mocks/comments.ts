@@ -1,5 +1,5 @@
 /**
- * MOCK ONLY. Comments and issue reports (FR32, FR27a-b): the same routes, rules and messages as
+ * MOCK ONLY. Comments and issue reports: the same routes, rules and messages as
  * apps/api/routers/comments.py, kept in the in-browser mock database. The mock signs in one person at a time and that
  * person owns the project, so they can resolve any thread and see every report.
  */
@@ -68,7 +68,7 @@ export function commentsHandlers({ u, authed, ownedProject, fail, notFound }: He
           resolved_by: null, resolved_at: null, created_at: new Date().toISOString(),
         }
         rows().push(row)
-        // FR32: everyone named with @, except yourself, gets a 'mention' in the bell. IDs and the target's label
+        // Everyone named with @, except yourself, gets a 'mention' in the bell. IDs and the target's label
         // only, exactly like core/notifications.py notify_mentions: never the comment's text.
         for (const id of new Set(b.mentions ?? [])) {
           if (id === memberId(email)) continue
@@ -107,7 +107,7 @@ export function commentsHandlers({ u, authed, ownedProject, fail, notFound }: He
   ]
 }
 
-// --- Raj: admin Feedback page (FR27c) ------------------------------------------------------------------------------
+// --- Raj: admin Feedback page ------------------------------------------------------------------------------
 type AsAdmin = (fn: (email: string, params: Record<string, string | readonly string[] | undefined>, request: Request) => Response) => HttpResponseResolver
 type Feedback = Schemas['AdminFeedback']
 const FEEDBACK_PAGE = 25

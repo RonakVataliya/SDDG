@@ -17,7 +17,7 @@ const WHAT_EACH_ROLE_DOES: Record<Role, string> = {
   owner: 'Can also invite people, change roles and delete the project.',
 }
 
-/** FR24a: invite someone to this project by email. Opened by the Invite button on the Members page. */
+/** Invite someone to this project by email. Opened by the Invite button on the Members page. */
 export function InviteDialog({ projectId, projectName, trigger }: { projectId: string; projectName: string; trigger: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [email, setEmail] = useState('')

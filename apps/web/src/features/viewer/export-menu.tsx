@@ -32,7 +32,7 @@ type Busy = ExportFormat | `zip-${ZipVersions}` | null
 const itemClass =
   'flex cursor-pointer flex-col items-start rounded-md px-3 py-2 text-[13px] outline-none data-[highlighted]:bg-ink/5'
 
-/** FR18: Export ▾ menu. One diagram version in any EXPORT_FORMATS format, or every diagram of the project as a ZIP.
+/** Export ▾ menu. One diagram version in any EXPORT_FORMATS format, or every diagram of the project as a ZIP.
  *  Errors show under the button; the page keeps working. */
 export function ExportMenu({ diagramId, title, versionIndex, png, projectId, projectName, drawn, disabled = false }: Props) {
   const [busy, setBusy] = useState<Busy>(null)

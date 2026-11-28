@@ -2,7 +2,7 @@ import { useDrift } from '@/api/queries'
 import { Notice } from '@/components/ui/notice'
 
 /**
- * FR17d: a manual edit that moved away from the requirements — an element a requirement calls for was removed, or
+ * A manual edit that moved away from the requirements — an element a requirement calls for was removed, or
  * a relationship the requirements do not support was added. Nothing is stored, so the banner goes away by itself
  * when the edit is reverted or the requirement is updated to match.
  */

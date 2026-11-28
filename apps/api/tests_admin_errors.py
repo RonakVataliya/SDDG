@@ -1,4 +1,4 @@
-"""Admin Errors page (FR25d): errors are recorded from the API's error handler, failed jobs and failed or rate-limited
+"""Admin Errors page: errors are recorded from the API's error handler, failed jobs and failed or rate-limited
 AI calls, and GET /admin/errors lists them (newest first, filter by type and severity, administrators only).
 
 Runs against the Postgres in DATABASE_URL, which may already hold errors, so counts are checked as changes from before

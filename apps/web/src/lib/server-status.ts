@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 /**
- * FR30c. The API runs on Render's free tier and sleeps after 15 min idle (~1 min to wake).
+ * The API runs on Render's free tier and sleeps after 15 min idle (~1 min to wake).
  * While it wakes, requests fail with a network error or 502/503/504. The API client flips this flag,
  * the banner reads it, and TanStack Query keeps retrying until a request gets through.
  */

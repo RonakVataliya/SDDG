@@ -1,5 +1,5 @@
 /**
- * NFR5a / NFR5d. The wording is owned by task N3 (Privacy Policy text) and is a PLACEHOLDER until N3 lands.
+ * The wording is owned by task N3 (Privacy Policy text) and is a PLACEHOLDER until N3 lands.
  * Bump POLICY_VERSION on any change. Bump AI_SECTION_VERSION only when the AI-processing section changes:
  * that is what re-asks every user for consent.
  */

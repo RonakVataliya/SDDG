@@ -1,4 +1,4 @@
-"""Activity log tab (FR22): GET /projects/{project_id}/activity. Owners and System Administrators only."""
+"""Activity log tab: GET /projects/{project_id}/activity. Owners and System Administrators only."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query

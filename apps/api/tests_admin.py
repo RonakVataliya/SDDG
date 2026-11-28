@@ -1,4 +1,4 @@
-"""Admin console API (FR23): user list, search, paging, deactivate and reactivate, and that non-admins are refused.
+"""Admin console API: user list, search, paging, deactivate and reactivate, and that non-admins are refused.
 
 Runs against the Postgres in DATABASE_URL. The admin is faked with a dependency override (the dev mock tokens never
 make an administrator); the guards under test are real. Throwaway users and projects, deleted at the end.

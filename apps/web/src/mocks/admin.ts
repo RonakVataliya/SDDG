@@ -1,5 +1,5 @@
 /**
- * MOCK ONLY. Admin console (FR23): the same routes, rules and messages as apps/api/routers/admin.py, over a fixed
+ * MOCK ONLY. Admin console: the same routes, rules and messages as apps/api/routers/admin.py, over a fixed
  * in-memory list of 30 users (so paging shows). Only emails in ADMINS are administrators.
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw'
@@ -120,7 +120,7 @@ export function adminHandlers({ u, authed, fail }: Helpers) {
         return HttpResponse.json(view(r))
       }),
     ),
-    // Feedback page (FR27c, Raj): the issue reports kept by src/mocks/comments.ts
+    // Feedback page (Raj): the issue reports kept by src/mocks/comments.ts
     ...feedbackHandlers(u, asAdmin, fail),
   ]
 }

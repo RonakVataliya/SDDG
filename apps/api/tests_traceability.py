@@ -1,4 +1,4 @@
-"""Traceability routes: the drift warning (FR17d) and naming consistency (FR17e).
+"""Traceability routes: the drift warning and naming consistency.
 
 Runs against the Postgres in DATABASE_URL with no AI or Kroki calls (diagrams are written straight to the
 database). Uses a throwaway user and deletes what it creates. Run: python tests_traceability.py
@@ -83,7 +83,7 @@ def check_drift(client, pid, s1, root, spec, elements):
     assert client.get(url(v3), headers=owner).json()['warnings'] == []
     assert client.get(url(root), headers=owner).json()['warnings'] == []
 
-    # FR17d end to end on one warning: it appears on the edited version, and updating the requirement to match
+    # End to end on one warning: it appears on the edited version, and updating the requirement to match
     # clears it completely. Nothing is stored, so the same GET gives a different answer once the text changes.
     only_removed = {**spec, 'usecases': [spec['usecases'][1]], 'associations': [spec['associations'][1]]}
     v4 = db.create_diagram(pid, 'use_case', root['title'], root['svg'], kept, root['statement_ids'], spec=only_removed,

@@ -58,7 +58,7 @@ app.add_middleware(
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
-    """Any crash is recorded for the admin Errors page (FR25d): class name and route template only, never the
+    """Any crash is recorded for the admin Errors page: class name and route template only, never the
     message or the URL (either can carry requirement text)."""
     route = getattr(request.scope.get("route"), "path", "unknown route")
     await asyncio.to_thread(db.record_error, "api", "error", f"{type(exc).__name__} in {request.method} {route}")

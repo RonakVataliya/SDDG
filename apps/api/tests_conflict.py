@@ -1,4 +1,4 @@
-"""Edit conflict check (FR24f): Priya and Ronak edit R-001 from the same revision. Priya saves first; Ronak's save is
+"""Edit conflict check: Priya and Ronak edit R-001 from the same revision. Priya saves first; Ronak's save is
 refused with 409 (who, when, her text and revision) and nothing is overwritten. Saving his change on top of her
 revision works, two saves at the same moment cannot both win, a Viewer cannot save at all and an outsider is told the
 project does not exist. Every save is in the activity log by reference and revision only, never by text.

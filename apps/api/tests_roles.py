@@ -1,4 +1,4 @@
-"""Roles (FR24e): require_role answers 404 to non-members, 403 to a member whose role is too low, and lets a System
+"""Roles: require_role answers 404 to non-members, 403 to a member whose role is too low, and lets a System
 Administrator act as owner. Also checks that the project response carries the caller's real role and that a role
 change applies on the next request.
 

@@ -7,7 +7,7 @@ beforeEach(resetAdminMock)
 
 const rowOf = async (email: string) => within((await screen.findByText(email)).closest('tr')!)
 
-describe('FR23 admin console', () => {
+describe('Admin console', () => {
   it('hides the Admin console from a normal user and refuses the page', async () => {
     renderApp('/projects')
     expect(await screen.findByRole('heading', { name: /projects/i })).toBeInTheDocument()

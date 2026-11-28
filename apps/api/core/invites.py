@@ -1,4 +1,4 @@
-"""Invitations (FR24a): invite someone to a project by email.
+"""Invitations: invite someone to a project by email.
 
 There is no email service. The invitee sees the invitation in the app's bell after logging in (an invitee with no
 account signs up first, then sees it), and the invitation's link is the fallback an Owner can copy and send.

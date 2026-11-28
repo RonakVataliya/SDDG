@@ -6,7 +6,7 @@ import { renderApp } from '@/test/render'
 import { seedProject } from '@/test/seed'
 
 
-describe('FR22 project Activity tab', () => {
+describe('Project Activity tab', () => {
   it('is a tab for the Owner and lists who did what, newest first, in plain sentences', async () => {
     seedProject()
     const user = userEvent.setup()

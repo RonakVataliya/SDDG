@@ -124,7 +124,7 @@ def coverage(result: dict, requirement_ids: list[str]) -> float:
 
 
 def assumption_rate(result: dict) -> float:
-    """Share of extracted elements with no source requirement (they would be shown as assumptions, DR2)."""
+    """Share of extracted elements with no source requirement (they would be shown as assumptions)."""
     elements = [e for cat in ELEMENT_CATEGORIES for e in result.get(cat, [])]
     return round(sum(not e.get("source_refs") for e in elements) / len(elements), 3) if elements else 0.0
 

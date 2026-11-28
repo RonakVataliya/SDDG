@@ -1,5 +1,5 @@
-"""Stream 5 reporting logic, plain code over stored rows (no AI): diagram versions, coverage (FR20) and the
-combined report (FR21)."""
+"""Stream 5 reporting logic, plain code over stored rows (no AI): diagram versions, coverage and the
+combined report."""
 import base64
 import html
 import re
@@ -65,7 +65,7 @@ def coverage(project_id):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# The combined report (FR21): one self-contained, print-styled HTML page. The browser saves it as PDF.
+# The combined report: one self-contained, print-styled HTML page. The browser saves it as PDF.
 # ---------------------------------------------------------------------------------------------------------------
 
 # Stored SVG comes from the renderer; it is shown through <img src="data:...">, where scripts never run, and this

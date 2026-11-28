@@ -157,14 +157,15 @@ export function ViewerPage() {
             <Button variant="secondary" onClick={() => setArrangeFor(diagram.id)} disabled={!canEdit || !layout.data || arranging || revise.isPending}>
               <MoveIcon /> Move elements
             </Button>
-            {/* A moved version is exported as drawn on screen; otherwise the API renders it. */}
+            {/* A moved version is exported as drawn on screen; otherwise the API renders it. Export is disabled while
+                arranging, which is the only time the canvas (and its ref) is not rendered. */}
             <ExportMenu
               diagramId={diagram.id}
               title={diagram.title}
               versionIndex={index}
               projectId={project.id}
               projectName={project.name}
-              drawn={moved ? () => canvasRef.current?.querySelector<SVGSVGElement>('svg[data-layout-canvas]') ?? null : undefined}
+              drawn={moved ? () => canvasRef.current!.querySelector<SVGSVGElement>('svg[data-layout-canvas]') : undefined}
               disabled={moved ? arranging : false}
             />
           </div>

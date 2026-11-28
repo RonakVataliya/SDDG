@@ -112,6 +112,7 @@ function Stat({ label, value, suffix }: { label: string; value: number; suffix: 
   )
 }
 
+/** Only shown for a requirement whose cases have at least one recorded result, so the label is never empty. */
 function ResultBar({ counts }: { counts: ResultCounts }) {
   const total = Math.max(1, counts.pass + counts.fail + counts.blocked + counts.skipped + counts.unmarked)
   const parts = (['pass', 'fail', 'blocked', 'skipped'] as const).filter((s) => counts[s])
@@ -119,7 +120,7 @@ function ResultBar({ counts }: { counts: ResultCounts }) {
     <div
       className="flex h-2 w-24 overflow-hidden rounded-full bg-ink/8"
       role="img"
-      aria-label={parts.map((s) => `${counts[s]} ${RESULT[s].label.toLowerCase()}`).join(', ') || 'not run'}
+      aria-label={parts.map((s) => `${counts[s]} ${RESULT[s].label.toLowerCase()}`).join(', ')}
     >
       {parts.map((s) => (
         <div key={s} className={RESULT[s].dot} style={{ width: `${(counts[s] / total) * 100}%` }} />

@@ -34,3 +34,14 @@
 # macOS system files
 .DS_Store
 **/.DS_Store
+
+# Coverage and mutation reports
+coverage/
+.coverage
+.coverage.*
+htmlcov/
+mutants/
+reports/stryker/
+.stryker-tmp/
+__pycache__/
+*.pyc

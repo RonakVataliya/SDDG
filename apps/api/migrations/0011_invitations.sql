@@ -1,4 +1,4 @@
--- 0011 invitations (FR24a): invite someone to a project by email; the invitee accepts in the app (the bell), or
+-- 0011 invitations: invite someone to a project by email; the invitee accepts in the app (the bell), or
 -- through the invitation's link. There is no email service. Idempotent.
 --
 -- Two shared-contract columns are repeated here with IF NOT EXISTS so this file works whether or not the roles

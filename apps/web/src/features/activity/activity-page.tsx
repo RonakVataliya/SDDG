@@ -1,4 +1,4 @@
-/** Activity tab (FR22): who did what in this project, for Owners and System Administrators. Rows come from the
+/** Activity tab: who did what in this project, for Owners and System Administrators. Rows come from the
  * activity log: user ids, an action and a target, never the text of a requirement. */
 import { FileTextIcon, MessageSquareIcon, ShapesIcon, UsersIcon } from 'lucide-react'
 import { useState } from 'react'

@@ -1,4 +1,4 @@
-/** Comments and issue reports (FR32, FR27a-b): a comment button for a requirement row or a diagram version, and the
+/** Comments and issue reports: a comment button for a requirement row or a diagram version, and the
  * side panel it opens. Any member, a Viewer too, can post; an Editor or Owner resolves any thread, anyone their own. */
 import { CheckIcon, MessageSquareIcon } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'

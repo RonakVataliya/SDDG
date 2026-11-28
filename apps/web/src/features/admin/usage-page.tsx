@@ -45,7 +45,7 @@ function Percentile({ title, seconds, target, ok }: { title: string; seconds: nu
           <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-2">
             Target {target} s
             {ok ? (
-              <span className="inline-flex items-center gap-1 text-success"><CircleCheckIcon className="size-4" /> Within NFR1</span>
+              <span className="inline-flex items-center gap-1 text-success"><CircleCheckIcon className="size-4" /> Within target</span>
             ) : (
               <span className="inline-flex items-center gap-1 text-amber"><TriangleAlertIcon className="size-4" /> Over the target</span>
             )}
@@ -113,7 +113,7 @@ function Body({ u }: { u: AdminUsage }) {
   )
 }
 
-/** FR25a-c, NFR1: how much the service is used and whether generation meets its time targets. */
+/** How much the service is used and whether generation meets its time targets. */
 export function UsagePage() {
   const usage = useAdminUsage()
   return (

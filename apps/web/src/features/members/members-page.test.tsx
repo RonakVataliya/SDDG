@@ -1,4 +1,4 @@
-/** Members page (FR24c): the list, what each role can do, changing a role, removing someone, and never losing the
+/** Members page: the list, what each role can do, changing a role, removing someone, and never losing the
  * last Owner. */
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -80,7 +80,7 @@ function signedInAs(role: 'editor' | 'viewer') {
   )
 }
 
-describe('Members page: invitations (FR24a)', () => {
+describe('Members page: invitations', () => {
   it('lets an Owner invite someone, then copy or revoke the pending invitation', async () => {
     seedTeam()
     const user = userEvent.setup()
@@ -115,7 +115,8 @@ describe('Members page: invitations (FR24a)', () => {
     expect(within(pending).getByText('meera@sddg.test')).toBeInTheDocument()
     expect(within(pending).queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument()
     expect(within(pending).queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
+    // The member list is a separate request from the invitations, so wait for it too before checking the page
+    expect(await screen.findByRole('heading', { name: 'Members 3' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Invite' })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Members 3' })).toBeInTheDocument()
   })
 })
