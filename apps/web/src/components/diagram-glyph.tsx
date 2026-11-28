@@ -73,6 +73,16 @@ const GLYPHS: Record<DiagramType, React.ReactNode> = {
       <rect x="74" y="18" width="38" height="30" rx="2" {...hot} />
     </>
   ),
+  state: (
+    <>
+      <circle cx="20" cy="35" r="8" {...hot} />
+      <rect x="82" y="27" width="24" height="16" rx="7" {...hot} />
+      <g {...ink}>
+        <path d="M28 35h18m-6-4 6 4-6 4" />
+        <path d="M94 27V15H20v12" />
+      </g>
+    </>
+  ),
   package: (
     <>
       <g {...ink}>

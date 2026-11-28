@@ -4,6 +4,7 @@ export const DIAGRAM_TYPES: { value: DiagramType; label: string; shows: string; 
   { value: 'use_case', label: 'Use Case', shows: 'Actors and what they can do in the system', available: true },
   { value: 'class', label: 'Class', shows: 'Entities, their attributes and relationships', available: true },
   { value: 'activity', label: 'Activity', shows: 'Process flow with decisions', available: true },
+  { value: 'state', label: 'State', shows: 'Entity states and the events that trigger transitions', available: true },
   { value: 'sequence', label: 'Sequence', shows: 'Who talks to whom, in order', available: true },
   { value: 'dfd', label: 'Data Flow (DFD)', shows: 'Processes, flows, stores and external entities', available: true },
   { value: 'component', label: 'Component', shows: 'System parts and their interfaces', available: true },
@@ -23,5 +24,6 @@ export const NEEDS: Record<DiagramType, string[]> = {
   activity: ['processes'],
   component: ['processes', 'entities', 'relationships'],
   package: [],
+  state: ['processes'],
 }
 export const ALL_NODES = Object.keys(NODE_LABEL)

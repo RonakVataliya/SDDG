@@ -1020,8 +1020,8 @@ components:
         description: { type: [string, 'null'] }
     DiagramType:
       type: string
-      enum: [use_case, class, activity, sequence, dfd, component, package]
-      description: package = drawn from the confirmed subsystem decomposition (Design step), never generated
+      enum: [use_case, class, activity, sequence, dfd, component, package, state]
+      description: package = drawn from the confirmed subsystem decomposition (Design step), never generated; state = generated from processes
     GenerationCreate:
       type: object
       required: [diagram_types]

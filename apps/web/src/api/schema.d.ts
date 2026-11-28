@@ -4472,10 +4472,10 @@ export interface components {
             description?: string | null;
         };
         /**
-         * @description package = drawn from the confirmed subsystem decomposition (Design step), never generated
+         * @description package = drawn from the confirmed subsystem decomposition (Design step), never generated; state = generated from processes
          * @enum {string}
          */
-        DiagramType: "use_case" | "class" | "activity" | "sequence" | "dfd" | "component" | "package";
+        DiagramType: "use_case" | "class" | "activity" | "sequence" | "dfd" | "component" | "package" | "state";
         GenerationCreate: {
             diagram_types: components["schemas"]["DiagramType"][];
         };
