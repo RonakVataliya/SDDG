@@ -8,7 +8,7 @@ import { Badge, RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { cn, formatRelative } from '@/lib/utils'
+import { cn, formatRelative, plural } from '@/lib/utils'
 
 /** Flag colours are fixed (they never follow the accent) so a type always looks the same. */
 // `untestable` is raised by the Tests feature (answered there in question-card.tsx); here it is shown like any other flag.
@@ -36,11 +36,11 @@ export function FlagPill({ summary, openTypes, onClick }: { summary?: FlagSummar
   if (!summary) return null
   // summary.types also lists the types of resolved flags, so the open ones come from the flags list.
   const type = openTypes?.[0] ?? summary.types[0]
+  const label = summary.open > 0 ? `${FLAG_LABEL[type]}${summary.open > 1 ? ` +${summary.open - 1}` : ''}` : 'Resolved'
   const body =
     summary.open > 0 ? (
       <Badge tone={FLAG_TONE[type]}>
-        <FlagIcon /> {FLAG_LABEL[type]}
-        {summary.open > 1 && ` +${summary.open - 1}`}
+        <FlagIcon /> {label}
       </Badge>
     ) : (
       <Badge tone="success">
@@ -48,7 +48,7 @@ export function FlagPill({ summary, openTypes, onClick }: { summary?: FlagSummar
       </Badge>
     )
   return onClick ? (
-    <button type="button" onClick={onClick} aria-label={`${summary.open} open flags on ${summary.statement_ref}`} className="shrink-0">
+    <button type="button" onClick={onClick} aria-label={`${label}, ${plural(summary.open, 'open flag')} on ${summary.statement_ref}`} className="shrink-0">
       {body}
     </button>
   ) : (

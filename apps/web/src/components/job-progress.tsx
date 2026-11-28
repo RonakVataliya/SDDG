@@ -61,7 +61,7 @@ export function JobProgress({ job, title, children }: { job: Job; title: string;
         <div className="mt-6" aria-hidden>
           <div className="flex gap-2">
             {Array.from({ length: AI_SLOTS }, (_, i) => (
-              <span key={i} className="grid h-9 flex-1 place-items-center rounded-lg bg-ink font-mono text-[11px] text-slate">
+              <span key={i} className="grid h-9 flex-1 place-items-center rounded-lg bg-ink font-mono text-[11px] text-on-ink/70">
                 busy
               </span>
             ))}

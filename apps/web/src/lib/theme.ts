@@ -4,9 +4,9 @@ import { useSyncExternalStore } from 'react'
 export type ThemeMode = 'system' | 'light' | 'dark'
 export const ACCENTS = [
   { id: 'blue', label: 'Blue', swatch: '#2443d6' },
-  { id: 'teal', label: 'Teal', swatch: '#0e7c74' },
+  { id: 'teal', label: 'Teal', swatch: '#0d7770' },
   { id: 'violet', label: 'Violet', swatch: '#6a45e8' },
-  { id: 'orange', label: 'Orange', swatch: '#c4481a' },
+  { id: 'orange', label: 'Orange', swatch: '#b94419' },
   { id: 'graphite', label: 'Graphite', swatch: '#3b3f48' },
 ] as const
 export type Accent = (typeof ACCENTS)[number]['id']

@@ -322,7 +322,7 @@ export function ViewerPage() {
                   maxLength={MAX_INSTRUCTION}
                   autoComplete="off"
                   placeholder="Describe a change…"
-                  className="min-w-0 flex-1 bg-transparent text-[14px] placeholder:text-slate/70 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] placeholder:text-slate focus:outline-none"
                   onChange={(e) => {
                     setDraft(e.target.value)
                     if (revise.isError) revise.reset()

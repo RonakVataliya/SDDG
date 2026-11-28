@@ -26,6 +26,21 @@ const base = env.apiUrl.replace(/\/$/, '')
 const u = (path: string) => `${base}${path}`
 const fail = (status: number, detail: string, code?: string) => HttpResponse.json({ detail, code }, { status })
 
+type ClientBody = { client_name?: string | null; contact_email?: string | null }
+/** A project's client details, checked like the API's ProjectClient (used on create and on the client update):
+ *  blank means none, the email must look like one and is stored lowercased. */
+function clientFields(body: ClientBody) {
+  const client_name = body.client_name?.trim() || null
+  const contact = body.contact_email?.trim() || null
+  // Same shape as the API's validation error (FastAPI puts a list in detail, not a string).
+  if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact))
+    return HttpResponse.json(
+      { detail: [{ type: 'value_error', loc: ['body', 'contact_email'], msg: 'Value error, Enter a valid email address.' }] },
+      { status: 422 },
+    )
+  return { client_name, contact_email: contact?.toLowerCase() ?? null }
+}
+
 let coldStartRemaining = env.mockColdStart ? 4 : 0
 
 /** Resolves the caller from the bearer token: a mock token or a real Supabase JWT. */
@@ -138,13 +153,15 @@ export const handlers = [
   http.post(
     u('/projects'),
     authed(async ({ email, request }) => {
-      const { name } = (await request.json()) as { name: string }
-      const trimmed = (name ?? '').trim()
+      const body = (await request.json()) as ClientBody & { name: string }
+      const client = clientFields(body)
+      if (client instanceof Response) return client
+      const trimmed = (body.name ?? '').trim()
       if (trimmed.length < 1 || trimmed.length > 100) return fail(422, 'Project names must be 1–100 characters.')
       if (getDb().projects.some((p) => p.owner === email && p.name.toLowerCase() === trimmed.toLowerCase()))
         return fail(409, `You already have a project called “${trimmed}”.`, 'duplicate_name')
       const at = new Date().toISOString()
-      const row = { id: uid('pr'), name: trimmed, owner: email, created_at: at, updated_at: at, confirmed_at: null }
+      const row = { id: uid('pr'), name: trimmed, owner: email, created_at: at, updated_at: at, confirmed_at: null, ...client }
       getDb().projects.push(row)
       save()
       return HttpResponse.json(projectView(row), { status: 201 })
@@ -216,17 +233,9 @@ export const handlers = [
     authed(async ({ email, params, request }) => {
       const p = ownedProject(email, params.project_id)
       if (!p) return notFound()
-      const body = (await request.json()) as { client_name?: string | null; contact_email?: string | null }
-      const client = body.client_name?.trim() || null
-      const contact = body.contact_email?.trim() || null
-      // Same shape as the API's validation error (FastAPI puts a list in detail, not a string).
-      if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact))
-        return HttpResponse.json(
-          { detail: [{ type: 'value_error', loc: ['body', 'contact_email'], msg: 'Value error, Enter a valid email address.' }] },
-          { status: 422 },
-        )
-      p.client_name = client
-      p.contact_email = contact?.toLowerCase() ?? null
+      const client = clientFields(await request.json())
+      if (client instanceof Response) return client
+      Object.assign(p, client)
       touch(p.id)
       save()
       return HttpResponse.json(projectView(p))

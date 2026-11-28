@@ -1,10 +1,11 @@
 /**
- * The wording is owned by task N3 (Privacy Policy text) and is a PLACEHOLDER until N3 lands.
+ * The Privacy Policy text shown on /privacy and, for the AI section, in the consent dialog.
  * Bump POLICY_VERSION on any change. Bump AI_SECTION_VERSION only when the AI-processing section changes:
  * that is what re-asks every user for consent.
  */
+// Must equal the API's AI_POLICY_VERSION (default 2026-11-16): the API refuses any other version when consent is recorded.
 export const POLICY_VERSION = '2026-11-16'
-export const POLICY_DATE = '2026-11-16'
+export const POLICY_DATE = '2026-11-23'
 export const AI_SECTION_VERSION = '2026-11-16'
 
 export type PolicySection = { id: string; heading: string; body: string[] }
@@ -31,7 +32,11 @@ export const sections: PolicySection[] = [
   {
     id: 'retention',
     heading: 'Retention and deletion',
-    body: ['Retention periods and how to delete your data will be described here (see the Data Retention and Deletion Policy).'],
+    body: [
+      'Your projects are kept until you delete them. Requirement text, extracted items, diagrams and test designs are stored encrypted.',
+      'Deleting a project removes its requirements, extracted items, diagrams, tests, comments and document records. To remove an uploaded file itself, delete the document on the Requirements page before deleting the project.',
+      'To have your account removed, contact the SDDG team.',
+    ],
   },
   {
     id: 'contact',

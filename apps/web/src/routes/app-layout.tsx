@@ -35,7 +35,7 @@ export function AppLayout() {
             <NotificationBell />
             <DropdownMenu.Root>
               <DropdownMenu.Trigger
-                aria-label="Account"
+                aria-label={`${initials}, Account`}
                 className="grid size-8 place-items-center rounded-full bg-accent text-[12px] font-semibold text-on-ink"
               >
                 {initials}

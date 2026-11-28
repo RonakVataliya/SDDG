@@ -485,7 +485,7 @@ describe('requirement flags (issue #34)', () => {
     seedProject({ flagged: true })
     const user = userEvent.setup()
     renderApp('/projects/pr_1/review')
-    await user.click(await screen.findByRole('button', { name: /1 open flags on R-002/ }))
+    await user.click(await screen.findByRole('button', { name: /1 open flag on R-002/ }))
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByText('quickly')).toBeInTheDocument() // trigger_text is highlighted
     await user.click(within(drawer).getByRole('button', { name: 'Apply fix' }))
@@ -511,7 +511,7 @@ describe('requirement flags (issue #34)', () => {
     const db = getDb()
     db.flags.pr_1.unshift({ ...db.flags.pr_1[0], id: 'fl_0', type: 'conflict', status: 'resolved', resolved_by: 'dev@sddg.test', resolved_at: new Date().toISOString() })
     renderApp('/projects/pr_1/review')
-    const pill = await screen.findByRole('button', { name: /1 open flags on R-002/ })
+    const pill = await screen.findByRole('button', { name: /1 open flag on R-002/ })
     await waitFor(() => expect(pill).toHaveTextContent('Ambiguous'))
     expect(pill).not.toHaveTextContent('Conflict')
   })

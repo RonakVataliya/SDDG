@@ -126,7 +126,7 @@ describe('app header', () => {
   it('the account menu opens the privacy policy', async () => {
     const user = userEvent.setup()
     const { router } = renderApp('/projects')
-    await user.click(await screen.findByRole('button', { name: 'Account' }))
+    await user.click(await screen.findByRole('button', { name: 'DE, Account' }))
     expect(screen.getByText('dev@sddg.test')).toBeInTheDocument()
     await user.click(screen.getByRole('menuitem', { name: /Privacy Policy/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/privacy'))
@@ -135,8 +135,8 @@ describe('app header', () => {
   it('logging out signs the user out and returns to log in', async () => {
     const user = userEvent.setup()
     const { router } = renderApp('/projects')
-    expect(await screen.findByRole('button', { name: 'Account' })).toHaveTextContent('DE')
-    await user.click(screen.getByRole('button', { name: 'Account' }))
+    expect(await screen.findByRole('button', { name: 'DE, Account' })).toHaveTextContent('DE')
+    await user.click(screen.getByRole('button', { name: 'DE, Account' }))
     await user.click(screen.getByRole('menuitem', { name: /Log out/ }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(localStorage.getItem('sddg.mock.session')).toBeNull()
@@ -151,7 +151,7 @@ describe('app header', () => {
         </AuthProvider>
       </QueryClientProvider>,
     )
-    expect(await screen.findByRole('button', { name: 'Account' })).toHaveTextContent('?')
+    expect(await screen.findByRole('button', { name: '?, Account' })).toHaveTextContent('?')
     await act(async () => {})
   })
 })
