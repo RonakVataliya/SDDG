@@ -2,8 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { projectWithDiagram, signIn } from './support/app'
 
 const diagram = (page: Page, version = 1) => page.getByRole('img', { name: `Library system · Use Case, version ${version}` })
-/** A drawn shape. SVG shapes have no ARIA role, so they are found by the element id the viewer uses for tracing. */
-const shape = (page: Page, label: string) => page.locator('[data-element-id]').filter({ hasText: label }).first()
+/**
+ * A drawn shape's label. SVG shapes have no ARIA role, so they are found by the element id the viewer uses for
+ * tracing. Clicks go to the label: an actor is an unfilled stick figure, and Firefox hit-tests the empty middle
+ * of its box as the background.
+ */
+const shape = (page: Page, label: string) => page.locator('[data-element-id]').filter({ hasText: label }).first().locator('text')
 const versions = (page: Page) => page.getByRole('navigation', { name: 'Your diagrams' })
 
 test.beforeEach(async ({ page }) => {

@@ -44,7 +44,6 @@ export function InputPage() {
   const [activeTab, setActiveTab] = useState<'paste' | 'upload'>('paste')
   const [text, setText] = useState('')
   const [consentOpen, setConsentOpen] = useState(false)
-  const [renewal, setRenewal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -52,6 +51,9 @@ export function InputPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const consent = useConsent()
+  // "Terms changed" wording only for someone who agreed to an older AI section. Until the answer is in
+  // (the server refused an upload first), assume renewal; the wording corrects itself once it loads.
+  const renewal = consent.data ? !!consent.data.policy_version : true
   const submit = useSubmitInput(project.id)
   const documentsQuery = useDocuments(project.id)
   const uploadDoc = useUploadDocument(project.id)
@@ -97,7 +99,6 @@ export function InputPage() {
     const started = await submit.mutateAsync(text).catch((e: unknown) => {
       // The server is the real gate: if it says consent is missing or outdated, ask again, then retry.
       if (e instanceof ApiError && e.code === 'consent_required') {
-        setRenewal(true)
         setConsentOpen(true)
         void consent.refetch()
       }
@@ -109,7 +110,6 @@ export function InputPage() {
 
   function onExtract() {
     if (!consent.data?.consented) {
-      setRenewal(!!consent.data?.policy_version) // agreed before, but to an older AI section
       setConsentOpen(true)
       return
     }
@@ -130,7 +130,6 @@ export function InputPage() {
     } catch (e: unknown) {
       if (e instanceof ApiError && e.code === 'consent_required') {
         setPendingFile(file)
-        setRenewal(true)
         setConsentOpen(true)
         void consent.refetch()
       } else {
@@ -149,7 +148,6 @@ export function InputPage() {
     }
     if (consent.data && !consent.data.consented) {
       setPendingFile(file)
-      setRenewal(!!consent.data.policy_version)
       setConsentOpen(true)
       return
     }

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * GUI (end-to-end) tests. They drive the real app in a browser, served by the Vite dev server in mock mode:
+ * GUI (end-to-end) tests. They drive the real app in a browser, built and served by `vite preview` in mock mode:
  * the API is answered by MSW inside the page and auth uses the mock adapter, so no backend is needed.
  *
  * Specs are named *.e2e.ts so Vitest (which only picks up *.test.* / *.spec.*) never runs them.
@@ -37,8 +37,11 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport } },
     { name: 'msedge', use: { ...devices['Desktop Edge'], channel: 'msedge', viewport } },
   ],
+  // A production build served by `vite preview`, not the dev server: the dev server watches this folder and
+  // reloads every open page when Playwright writes trace files into reports/, and on a cold start it reloads
+  // again after bundling dependencies. Either reload lands mid-test (seen in CI as detached elements on /login).
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
