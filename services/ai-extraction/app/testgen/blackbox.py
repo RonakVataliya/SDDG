@@ -105,6 +105,9 @@ def nominal(c):
     return _num(lo if lo is not None else hi if hi is not None else 0)
 
 
+FLOW_TITLE = {"basic": "Basic flow", "alternate": "Alternate", "exception": "Exception"}
+
+
 def build_drafts(conditions, flows=(), targets=(), criteria=()):
     """Draft cases as [{title, technique, kind, priority, outcome, test_data, covers}] in the order shown to users."""
     drafts = []
@@ -158,7 +161,7 @@ def build_drafts(conditions, flows=(), targets=(), criteria=()):
     for f in flows:
         basic = f["kind"] == "basic"
         drafts.append({
-            "title": f"{'Basic flow' if basic else 'Alternate'}: {f['text']}", "technique": "Flow",
+            "title": f"{FLOW_TITLE.get(f['kind'], 'Alternate')}: {f['text']}", "technique": "Flow",
             "kind": "positive" if basic else "negative", "priority": "high" if basic else "medium", "outcome": None,
             "test_data": {}, "covers": [f"Flow:{f['kind']}"],
         })

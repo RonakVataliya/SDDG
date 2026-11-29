@@ -15,9 +15,7 @@ For EACH requirement in the input, return one entry with its requirement_id and:
    Use snake_case names. Only use limits the requirement states; never invent a number.
    Do NOT list equivalence classes or boundary values: code works those out from the conditions.
 
-3. flows: one basic flow (the main success path, one sentence) and at most two alternate flows (realistic ways the
-   main path does not happen, e.g. "The slot is taken by another patient first; the patient is asked to pick
-   another slot").
+3. flows: leave empty. Flows are written per use case in the Analysis stage (USE_CASE_FLOWS_SYSTEM_PROMPT).
 
 4. performance_targets: only for a measurable non-functional target stated in the requirement, e.g.
    "loads in under 2 seconds with 50 receptionists" -> measure "appointment list load time", limit 2, unit "s",
@@ -62,3 +60,24 @@ def format_cases(cases) -> str:
             f"technique: {c.technique} ({c.kind})\ntest data: {data}\nexpected outcome: {c.expected_outcome or 'none'}"
         )
     return "\n\n".join(blocks)
+
+
+
+USE_CASE_FLOWS_SYSTEM_PROMPT = """You write use case descriptions (IT314 Lecture 7: basic, alternate and exception flows).
+Each input use case has a name, the actors who take part and the requirements it realises. For EACH use case return
+its name, exactly as given, and its flows:
+- one basic flow: the main success path, as one or two sentences ("The customer picks the items, pays by card and
+  gets a receipt").
+- at most two alternate flows: realistic other ways the use case ends well or is turned down by a rule
+  ("The card is declined; the customer is asked for another card").
+- at most one exception flow: an error the system must handle ("The payment service does not answer; the sale is
+  kept as pending and the cashier is told to retry").
+Write only about this use case, in the requirements' own words; use the actors' names; never invent a feature the
+requirements do not mention. Return every use case you were given, once, and nothing else."""
+
+
+def format_use_cases(use_cases) -> str:
+    return "\n\n".join(
+        f"use case: {u.name}\nactors: {', '.join(u.actors) or 'none'}\n"
+        + "\n".join(f"requirement {r.id}: {r.text}" for r in u.requirements)
+        for u in use_cases)

@@ -22,6 +22,7 @@ class ConditionKind(str, Enum):
 class FlowKind(str, Enum):
     BASIC = "basic"
     ALTERNATE = "alternate"
+    EXCEPTION = "exception"  # an error the system must handle, e.g. the payment service is down
 
 
 class Criterion(BaseModel):
@@ -89,6 +90,38 @@ class GenerationMetadata(BaseModel):
 
 class CriteriaResult(BaseModel):
     requirements: List[RequirementDesign]
+    errors: List[str] = Field(default_factory=list, description="Problems found and fixed or dropped by validation")
+    metadata: GenerationMetadata
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Use case flows (POST /tests/use-case-flows): basic, alternate and exception flows per use case, for the Analysis stage.
+# ---------------------------------------------------------------------------------------------------------------------
+
+MAX_USE_CASES_PER_REQUEST = 5
+
+
+class UseCaseInput(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    actors: List[str] = Field(default_factory=list, max_length=20)
+    requirements: List[RequirementInput] = Field(default_factory=list, max_length=20)
+
+
+class UseCaseFlowsRequest(BaseModel):
+    use_cases: List[UseCaseInput] = Field(min_length=1, max_length=MAX_USE_CASES_PER_REQUEST)
+
+
+class UseCaseFlows(BaseModel):
+    name: str = Field(description="The use case name given in the input, exactly")
+    flows: List[Flow]
+
+
+class UseCaseFlowsLLMOutput(BaseModel):
+    use_cases: List[UseCaseFlows]
+
+
+class UseCaseFlowsResult(BaseModel):
+    use_cases: List[UseCaseFlows]
     errors: List[str] = Field(default_factory=list, description="Problems found and fixed or dropped by validation")
     metadata: GenerationMetadata
 

@@ -24,9 +24,14 @@ from app.schemas.testgen import (
     StepsLLMOutput,
     StepsRequest,
     StepsResult,
+    UseCaseFlows,
+    UseCaseFlowsLLMOutput,
+    UseCaseFlowsRequest,
+    UseCaseFlowsResult,
 )
 from app.services.ai_service import get_ai_service
-from app.testgen.prompts import CRITERIA_SYSTEM_PROMPT, STEPS_SYSTEM_PROMPT, format_cases, format_requirements
+from app.testgen.prompts import CRITERIA_SYSTEM_PROMPT, STEPS_SYSTEM_PROMPT, USE_CASE_FLOWS_SYSTEM_PROMPT, format_cases, \
+    format_requirements, format_use_cases
 
 logger = get_logger("testgen_service")
 
@@ -181,6 +186,45 @@ def run_steps(request: StepsRequest) -> StepsResult:
         logger.warning("test_steps_validation count=%d", len(errors))
     return StepsResult(
         cases=[by_id[c] for c in wanted if c in by_id],
+        errors=errors,
+        metadata=GenerationMetadata(
+            model_used=meta.get("model") or get_settings().active_model,
+            llm_duration_seconds=meta.get("duration_seconds", 0.0),
+            attempts=meta.get("attempts", 1),
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Use case flows: basic, alternate and exception flows for up to 5 use cases in one LLM call (the Analysis stage).
+# ---------------------------------------------------------------------------------------------------------------------
+
+FLOW_LIMITS = {"basic": 1, "alternate": 2, "exception": 1}
+
+
+def run_use_case_flows(request: UseCaseFlowsRequest) -> UseCaseFlowsResult:
+    ai = get_ai_service()
+    outputs, meta = call_in_groups(ai, node_name="use_case_flows", system_prompt=USE_CASE_FLOWS_SYSTEM_PROMPT,
+                                   schema=UseCaseFlowsLLMOutput, items=request.use_cases, render=format_use_cases)
+    wanted = [u.name for u in request.use_cases]
+    errors: list[str] = []
+    by_name: dict[str, UseCaseFlows] = {}
+    for u in (u for output in outputs for u in output.use_cases):
+        if u.name not in wanted:
+            errors.append(f"dropped flows for unknown use case {u.name}")
+            continue
+        kept, count = [], dict.fromkeys(FLOW_LIMITS, 0)
+        for f in u.flows:
+            text = f.text.strip()
+            if text and count[f.kind.value] < FLOW_LIMITS[f.kind.value]:
+                count[f.kind.value] += 1
+                kept.append(f.model_copy(update={"text": text}))
+        if not count["basic"]:
+            errors.append(f"{u.name}: no basic flow returned")
+        by_name.setdefault(u.name, UseCaseFlows(name=u.name, flows=kept))
+    errors += [f"{n}: no flows returned" for n in wanted if n not in by_name]
+    return UseCaseFlowsResult(
+        use_cases=[by_name[n] for n in wanted if n in by_name],
         errors=errors,
         metadata=GenerationMetadata(
             model_used=meta.get("model") or get_settings().active_model,

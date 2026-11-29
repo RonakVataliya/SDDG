@@ -20,6 +20,7 @@ import routers.integrated as integrated
 import tests_integration
 from core import db, styling
 from core import design_db as ddb
+from core import use_cases as ucs
 from core import stories_db as sdb
 from core import testing_db as tdb
 from core.crypto import PREFIX
@@ -95,6 +96,7 @@ def check(client):
     story = sdb.create_story(pid, {'role': SECRET_TEXT, 'goal': SECRET_TEXT, 'reason': SECRET_TEXT, 'priority': 'must',
                                    'estimate': None, 'status': 'todo', 'assignee_id': None,
                                    'confirmations': [SECRET_TEXT], 'statement_ids': [statement['id']]})
+    flow = ucs.add_use_case_flow(pid, SECRET_TEXT, 'basic', SECRET_TEXT)
     ddb.save(pid, 'goals', {'goals': [{'name': 'Reliability', 'reason': SECRET_TEXT, 'statement_ids': [statement['id']]}]},
              {'groups': {}, 'conflicts': []}, 'hash')
 
@@ -109,7 +111,7 @@ def check(client):
            'condition_id': tdb.get_conditions(pid)[0]['id'], 'criterion_id': tdb.get_criteria(pid)[0]['id'],
            'case_id': case['id'], 'run_id': run['id'], 'story_id': story['id'], 'kind': 'goals', 'document_id': 'doc_' + uuid.uuid4().hex,
            'member_id': OWNER_ID, 'invitation_id': invitation['id'], 'notification_id': note['id'],
-           'comment_id': comment['id']}
+           'comment_id': comment['id'], 'flow_id': flow['id']}
     bodies = {'/comments': {'target_type': 'project', 'target_id': pid, 'body': 'Hacked'},
               '/inputs': {'text': 'Hacked.'}, '/generations': {'diagram_types': ['use_case']},
               '/items/{item_id}': {'name': 'Hacked', 'description': 'Hacked'},
@@ -131,7 +133,10 @@ def check(client):
               '/style': styling.DEFAULT_STYLE, '/preview': styling.DEFAULT_STYLE,
               # Invitations and traceability: valid bodies, so a refusal can only come from the access check
               '/invitations': {'email': 'hacked@example.com', 'role': 'owner'},
-              '/naming/apply': {'model_item_id': item['id'], 'name': 'Hacked'}}
+              '/naming/apply': {'model_item_id': item['id'], 'name': 'Hacked'},
+              # Use case flows (Analysis stage)
+              '/flow-jobs': {}, '/use-cases/flows': {'use_case': SECRET_TEXT, 'kind': 'basic', 'text': 'Hacked'},
+              '/use-cases/flows/{flow_id}': {'kind': 'basic', 'text': 'Hacked'}}
     swept = 0
     for path, methods in app.openapi()['paths'].items():
         if not any(f'{{{k}}}' in path for k in ids):
@@ -141,9 +146,9 @@ def check(client):
             r = client.request(method, path.format(**ids), headers=theirs, json=body)
             assert r.status_code == 404, (method, path, r.status_code, r.text)
             swept += 1
-    assert swept == 80, swept  # a new route with a resource id must be added to this check
+    assert swept == 85, swept  # a new route with a resource id must be added to this check
     # (34 + 3 style + 15 Tests + 4 documents + 4 Stories + 4 Design
-    #  + 3 Members + 8 invitations/notifications/traceability + 1 Activity + 4 Comments)
+    #  + 3 Members + 8 invitations/notifications/traceability + 1 Activity + 4 Comments + 5 use case flows)
 
     # 1b. A Viewer can read every route but every change is refused with 403, not 404.
     sql('INSERT INTO project_members(project_id, user_id, role) VALUES (%s, %s, %s)', pid, VIEWER_ID, 'viewer')
@@ -163,7 +168,7 @@ def check(client):
             else:
                 assert r.status_code == 403, (method, path, r.status_code, r.text)
                 refused += 1
-    assert refused == 44, refused  # every project route that changes something; a new one needs a deliberate role
+    assert refused == 48, refused  # every project route that changes something; a new one needs a deliberate role
     sql('DELETE FROM project_members WHERE project_id=%s AND user_id=%s', pid, VIEWER_ID)
 
     # 2. A guessed id gets exactly the answer a real but foreign id gets, so nothing reveals what exists.

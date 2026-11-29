@@ -175,6 +175,15 @@ CREATE TABLE IF NOT EXISTS test_flows (
   kind text NOT NULL, flow_text text NOT NULL,
   seq bigint GENERATED ALWAYS AS IDENTITY);
 CREATE INDEX IF NOT EXISTS test_flows_project_idx ON test_flows (project_id, statement_id, seq);
+-- Use case descriptions (Analysis stage): flows per use case, by its name in the latest Use Case diagram. Draft test
+-- cases are built from them (migrations/0018).
+CREATE TABLE IF NOT EXISTS use_case_flows (
+  id text PRIMARY KEY,
+  project_id text NOT NULL REFERENCES projects ON DELETE CASCADE,
+  use_case text NOT NULL,
+  kind text NOT NULL, flow_text text NOT NULL,
+  seq bigint GENERATED ALWAYS AS IDENTITY);
+CREATE INDEX IF NOT EXISTS use_case_flows_project_idx ON use_case_flows (project_id, seq);
 
 -- Test cases. number (TC-001...) is never reused within a project.
 -- status: draft (no steps yet) | ready. origin: generated | manual. kept=false: a draft the user unticked.
@@ -220,6 +229,7 @@ ALTER TABLE test_designs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_criteria ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_conditions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_flows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE use_case_flows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_cases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE test_results ENABLE ROW LEVEL SECURITY;

@@ -44,6 +44,7 @@ SECRET = {
     "test_conditions": ("name", "description", "unit", "limits", "set_values", "invalid_values", "classes",
                         "boundaries"),
     "test_flows": ("flow_text",),
+    "use_case_flows": ("use_case", "flow_text"),
     "test_cases": ("title", "test_data", "covers", "preconditions", "steps", "expected"),
     "test_runs": ("name",),
     "test_results": ("note",),

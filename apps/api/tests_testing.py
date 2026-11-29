@@ -20,6 +20,7 @@ import routers.integrated as integrated  # noqa: E402
 import tests_integration  # noqa: E402
 from core import db  # noqa: E402
 from core.crypto import PREFIX  # noqa: E402
+from core.use_cases import add_use_case_flow  # noqa: E402
 from main import app  # noqa: E402
 
 EMAIL = f'tt-{uuid.uuid4().hex[:8]}@example.com'
@@ -42,8 +43,7 @@ DESIGNS = {
              'unit': None, 'values': [], 'invalid_values': []},
             {'name': 'type', 'kind': 'set', 'description': 'appointment type', 'min_value': None, 'max_value': None,
              'unit': None, 'values': ['Consultation', 'Follow-up', 'Test'], 'invalid_values': ['Surgery']}],
-        'flows': [{'kind': 'basic', 'text': 'Patient picks type, date and a free slot; the booking is confirmed.'},
-                  {'kind': 'alternate', 'text': 'The slot is taken by another patient first.'}],
+        'flows': [],  # flows come from the use cases (Analysis stage), not from AI request 1
         'performance_targets': []},
     'R-002': {
         'requirement_id': 'R-002', 'testable': False, 'question': 'What load time counts as fast, and for how many?',
@@ -96,11 +96,25 @@ def sql(query, *args):
         return c.execute(query, args).fetchall()
 
 
+def use_case(pid, name, statement_ids, flows):
+    """A Use Case diagram with one use case citing these requirements, and its flows (Analysis stage): draft test
+    cases are built from them under the use case's first requirement."""
+    spec = {'system': 'S', 'usecases': [{'id': 'UC-001', 'name': name}], 'associations': [], 'includes': [], 'extends': []}
+    elements = [{'element_id': 'UC-001', 'model_item_id': None, 'kind': 'use_case', 'label': name,
+                 'statement_ids': statement_ids, 'is_assumption': False}]
+    db.create_diagram(pid, 'use_case', 'Use cases', '<svg/>', elements, statement_ids, spec=spec)
+    for kind, text in flows:
+        add_use_case_flow(pid, name, kind, text)
+
+
 def check(c):
     api = '/api/v1'
     pid = c.post(f'{api}/projects', headers=H, json={'name': 'Tests feature'}).json()['id']
     t = f'{api}/projects/{pid}/tests'
     r1, r2 = db.insert_statements(pid, [{'text': BOOKING}, {'text': SLOW}])
+    use_case(pid, 'Book appointment', [r1, r2], [
+        ('basic', 'Patient picks type, date and a free slot; the booking is confirmed.'),
+        ('alternate', 'The slot is taken by another patient first.')])
     db.add_system_items(pid, [{'id': db.uid('it'), 'category': 'entity', 'name': 'Appointment', 'description': None,
                                'qualifiers': [], 'statement_ids': [r1, r2]}])
 
@@ -367,7 +381,7 @@ REVIEW_DESIGN = {
     'criteria': [{'given': 'A signed-in patient', 'when': 'they book', 'then': 'the booking is confirmed'}],
     'conditions': [{'name': 'days', 'kind': 'range', 'description': 'days ahead', 'min_value': 1, 'max_value': 3,
                     'unit': 'days', 'values': [], 'invalid_values': []}],
-    'flows': [{'kind': 'basic', 'text': 'The patient books a slot.'}] * 2,  # the AI repeats a flow
+    'flows': [],
     'performance_targets': []}
 
 
@@ -387,12 +401,13 @@ def check_review(c):
     c.post(f'{api}/me/consent', headers=H, json={'policy_version': integrated.POLICY_VERSION})
     ids = db.insert_statements(pid, [{'text': 'A patient books a slot 1 to 3 days ahead.'},
                                      {'text': 'A patient cancels a slot.'}])
+    use_case(pid, 'Book', ids[:1], [('basic', 'The patient books a slot.')] * 2)
     assert c.post(f'{t}/criteria-jobs', headers=H, json={'statement_ids': ids}).status_code == 202
 
-    # The AI repeats a flow: the same test is listed once, and stays once (same number) after a condition edit.
+    # A use case lists a flow twice: the same test is listed once, and stays once (same number) after a condition edit.
     d = c.get(f'{t}/requirements/{ids[0]}', headers=H).json()
     titles = [x['title'] for x in d['drafts']]
-    assert titles.count('Basic flow: The patient books a slot.') == 1 and len(titles) == len(set(titles)), titles
+    assert titles.count('Basic flow: Book: The patient books a slot.') == 1 and len(titles) == len(set(titles)), titles
     flow = next(x for x in d['drafts'] if x['title'].startswith('Basic flow'))
     edited = c.patch(f'{t}/conditions/{d["conditions"][0]["id"]}', headers=H, json={'max': 5}).json()
     assert [x['number'] for x in edited['drafts'] if x['title'] == flow['title']] == [flow['number']]
