@@ -126,7 +126,9 @@ test('style panel: a new colour theme is previewed and saved', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Clear preview' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  // "Save changes" is already enabled before the click, so it can't tell us the save finished. The preview is
+  // cleared only once the save succeeds, so wait for that before reloading.
+  await expect(page.getByRole('button', { name: 'Clear preview' })).toBeHidden()
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Colour theme' })).toHaveValue(/contrast/i)
   await expect(page.getByRole('combobox', { name: 'Layout direction' })).toHaveValue(/left|lr/i)

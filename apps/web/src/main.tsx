@@ -10,6 +10,13 @@ import './index.css'
 
 async function start() {
   if (env.useMocks) {
+    // MSW's worker unregisters itself when its last tab closes. If the next page loads before that finishes, MSW
+    // sees a worker that does not control the page and reloads, again and again until it is gone (slow in
+    // Firefox, so the GUI tests saw /login reload in a loop). Removing the old worker first lets MSW start cleanly.
+    if (navigator.serviceWorker && !navigator.serviceWorker.controller) {
+      const old = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(old.map((r) => r.unregister()))
+    }
     const { worker } = await import('./mocks/browser')
     await worker.start({ onUnhandledRequest: 'bypass', quiet: true })
   }
