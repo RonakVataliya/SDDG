@@ -67,7 +67,7 @@ export function computeCoverage(requirements: TestRequirementSummary[], cases: T
   })
   const finished = runs
     .filter((r) => r.finished_at)
-    .sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? ''))[0]
+    .sort((a, b) => b.finished_at!.localeCompare(a.finished_at!))[0] // only finished runs are left after the filter
   return {
     requirementCount: requirements.length,
     requirementsWithTests: rows.filter((r) => r.status !== 'no_tests').length,

@@ -21,7 +21,7 @@ import { ALL_NODES, DIAGRAM_TYPES, NEEDS, NODE_LABEL, typeLabel } from './diagra
 const PICKABLE = DIAGRAM_TYPES.filter((t) => t.value !== 'package')
 const AVAILABLE = PICKABLE.filter((t) => t.available).map((t) => t.value)
 
-/** Step 3: pick diagram types (FR9d), confirm, then follow the run here; the first diagram opens when it's done. */
+/** Step 3: pick diagram types, confirm, then follow the run here; the first diagram opens when it's done. */
 export function GeneratePage() {
   const { project } = useWorkspace()
   const canEdit = useCanEdit()
@@ -196,7 +196,7 @@ export function GeneratePage() {
       </aside>
       {consent.dialog}
 
-      {/* FR9d: the selection is confirmed explicitly and cannot change while the run is going. */}
+      {/* The selection is confirmed explicitly and cannot change while the run is going. */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
           <DialogTitle>Generate these diagrams?</DialogTitle>
@@ -217,7 +217,7 @@ export function GeneratePage() {
               onClick={async () => {
                 const types = selected.filter((t) => AVAILABLE.includes(t))
                 setConfirmOpen(false)
-                // X8: a 403 consent_required opens the consent dialog and the run starts once the user agrees.
+                // A 403 consent_required opens the consent dialog and the run starts once the user agrees.
                 await consent
                   .run(async () => {
                     const job = await start.mutateAsync(types)

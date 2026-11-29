@@ -28,7 +28,7 @@ class StatementCreate(BaseModel):
 class StatementUpdate(BaseModel):
     text: str | None = Field(default=None, max_length=2000)
     label: str | None = None
-    # Raj: edit conflict check (FR24f). Optional, so a client that does not send it saves as before.
+    # Raj: edit conflict check. Optional, so a client that does not send it saves as before.
     base_revision: int | None = Field(default=None, ge=1, description="The revision this edit was based on")
     resolves_conflict: bool = Field(default=False, description="This save resolves an edit conflict (for the log)")
 
@@ -55,7 +55,7 @@ def add_statement(project_id: str, body: StatementCreate, user: User = Depends(g
 
 
 def edit_conflict(project_id, statement_id, base_revision):
-    """FR24f: the 409 for a save based on an older revision. Nothing was overwritten; the body carries who saved since,
+    """The 409 for a save based on an older revision. Nothing was overwritten; the body carries who saved since,
     when, and their version, so the editor can show it next to the user's own change."""
     current = db.get_statement(project_id, statement_id)
     who_id, when = db.statement_last_change(project_id, statement_id)
@@ -70,7 +70,7 @@ def edit_conflict(project_id, statement_id, base_revision):
 
 @router.patch("/projects/{project_id}/statements/{statement_id}")
 def edit_statement(project_id: str, statement_id: str, body: StatementUpdate, user: User = Depends(get_current_user)):
-    require_project(project_id, user, need="edit")  # Viewer 403, outsider 404 (FR24e)
+    require_project(project_id, user, need="edit")  # Viewer 403, outsider 404
     text = body.text.strip() if body.text is not None else None
     if text == "":
         raise HTTPException(422, EMPTY)

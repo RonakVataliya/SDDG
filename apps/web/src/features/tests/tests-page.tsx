@@ -41,10 +41,11 @@ export function TestsPage() {
     lastActive.current = activeJobId
   }, [activeJobId, project.id, qc])
 
+  // Only called from the export buttons, which are disabled until both lists have loaded (canExport)
   const download = (kind: 'csv' | 'feature') => {
-    if (!cases.data || !requirements.data) return
-    const reqs = requirements.data.requirements
-    const text = kind === 'csv' ? testsToCsv(cases.data, reqs) : testsToGherkin(cases.data, reqs)
+    const data = cases.data!
+    const reqs = requirements.data!.requirements
+    const text = kind === 'csv' ? testsToCsv(data, reqs) : testsToGherkin(data, reqs)
     const type = kind === 'csv' ? 'text/csv' : 'text/plain'
     saveBlob(new Blob([text], { type }), `${slugify(project.name)}-tests.${kind}`)
   }

@@ -10,8 +10,8 @@ beforeEach(() => {
   makeAdmin('dev@sddg.test')
 })
 
-describe('FR25 / NFR1 admin Usage page', () => {
-  it('is reached from the sidebar and shows the tiles, the NFR1 checks and the events', async () => {
+describe('Admin Usage page', () => {
+  it('is reached from the sidebar and shows the tiles, the generation-time checks and the events', async () => {
     const user = userEvent.setup()
     renderApp('/admin/users')
     await user.click(await screen.findByRole('link', { name: 'Usage' }))
@@ -34,7 +34,7 @@ describe('FR25 / NFR1 admin Usage page', () => {
     // Median 38 s is within its 60 s target; the 95th percentile 131 s is over its 120 s target.
     const median = within(screen.getByRole('region', { name: 'GENERATION TIME: MEDIAN' }))
     expect(median.getByText('38 s')).toBeInTheDocument()
-    expect(median.getByText('Within NFR1')).toBeInTheDocument()
+    expect(median.getByText('Within target')).toBeInTheDocument()
     const p95 = within(screen.getByRole('region', { name: 'GENERATION TIME: 95TH PERCENTILE' }))
     expect(p95.getByText('131 s')).toBeInTheDocument()
     expect(p95.getByText('Over the target')).toBeInTheDocument()

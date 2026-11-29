@@ -1,4 +1,4 @@
--- 0016 Errors (FR25d): what went wrong, for the admin Errors page.
+-- 0016 Errors: what went wrong, for the admin Errors page.
 -- Also in schema.sql; here so a database made from an older schema.sql gets it. Safe to run again.
 -- Kinds, severities, class names and IDs only: never requirement or document text (core/db.py record_error).
 -- No foreign keys: an error outlives the project it happened in.

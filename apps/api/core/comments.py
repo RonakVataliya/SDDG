@@ -1,4 +1,4 @@
-"""Comments and issue reports (FR32, FR27a-b): the SQL behind routers/comments.py.
+"""Comments and issue reports: the SQL behind routers/comments.py.
 
 A comment sits on a requirement (statement), a diagram version or the project itself. The body is user text, so it is
 encrypted at rest (core/db.py SECRET["comments"]) and decrypted by db.one/db.many on read. Nothing here ever writes a

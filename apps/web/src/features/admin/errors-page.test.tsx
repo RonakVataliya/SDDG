@@ -12,7 +12,7 @@ beforeEach(() => {
 
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 
-describe('FR25d admin Errors page', () => {
+describe('Admin Errors page', () => {
   it('is reached from the sidebar and lists recent errors with time, type and severity', async () => {
     const user = userEvent.setup()
     renderApp('/admin/users')

@@ -1,4 +1,4 @@
-"""Out-of-date diagrams (FR17c): editing, deleting or applying a fix to a requirement marks every diagram that draws it
+"""Out-of-date diagrams: editing, deleting or applying a fix to a requirement marks every diagram that draws it
 as out of date; an edited version inherits the mark; a fresh generation of that type clears it; nothing is ever marked
 up to date silently. Also the activity log rows this story writes (statement.added/deleted/edited, diagram.regenerated).
 

@@ -13,7 +13,7 @@ const PAGES = [
   { to: 'settings', label: 'Settings' },
 ]
 
-/** The Admin console shell (FR23). The API refuses every /admin call from a non-administrator; this only hides the UI. */
+/** The Admin console shell. The API refuses every /admin call from a non-administrator; this only hides the UI. */
 export function AdminLayout() {
   const me = useMe()
   if (me.isPending) return <PageLoading label="Checking access" />

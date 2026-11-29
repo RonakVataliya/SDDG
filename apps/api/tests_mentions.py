@@ -1,4 +1,4 @@
-"""@mentions in comments (FR32): who is told, who is not, and that no comment text ever reaches a notification.
+"""@mentions in comments: who is told, who is not, and that no comment text ever reaches a notification.
 
 Runs against the Postgres in DATABASE_URL with no AI or Kroki calls. Uses throwaway users and deletes what it
 creates. Needs migrations 0009 (comments) and 0010 (notifications). Run: python tests_mentions.py
@@ -93,7 +93,7 @@ def check_the_bell(client, pid, comment_id):
 
 
 def check_viewer_may_mention(client, pid, statement_id):
-    """FR32: a Viewer may comment, so a Viewer may name people too."""
+    """A Viewer may comment, so a Viewer may name people too."""
     r = comment(client, viewer, pid, statement_id, 'Over to you.', [IDS[1]])
     assert r.status_code == 201, r.text
     assert len(mentions_of(IDS[1])) == 2

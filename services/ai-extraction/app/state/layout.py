@@ -43,11 +43,9 @@ def prepare(spec: StateSpec) -> PreparedStates:
     for s in states:
         p = by_id.get(s.parent_id or "")
         valid = p is not None and p.id != s.id and p.kind == K.STATE and not p.parent_id
+        # Only a top-level state can contain others, so nesting is at most one level deep and a state that
+        # contains others never has a parent itself
         parent[s.id] = p.id if valid else None
-    # A state that ends up containing others must itself be top level.
-    for s in states:
-        if parent[s.id] and any(parent[x.id] == s.id for x in states):
-            parent[s.id] = None
     children: Dict[str, List[StateNode]] = {}
     for s in states:
         if parent[s.id]:

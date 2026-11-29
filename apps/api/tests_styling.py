@@ -121,6 +121,73 @@ def test_mermaid():
     assert defs[3] == "  classDef entity fill:#2B2D36,stroke:#A0A4B0"
 
 
+
+def test_plantuml_style_block_in_full():
+    src = "@startuml\nskinparam rectangle {\n  BorderColor<<e>> #111111\n  FontColor<<e>> #222222\n}\n@enduml"
+    lines = apply_style(src, "plantuml", {**DARK, "direction": "LR", "font_size": 8}, "dfd").splitlines()
+    assert lines[:19] == [
+        "@startuml",
+        "left to right direction",
+        "skinparam backgroundColor #1E1E24",
+        "skinparam defaultFontColor #F5F5F5",
+        "skinparam defaultFontSize 9",  # 8 pt of 12 scales PlantUML's 14
+        "skinparam titleFontSize 11",
+        "skinparam titleFontColor #F5F5F5",
+        "skinparam arrowColor #A0A4B0",
+        "skinparam arrowFontColor #F5F5F5",
+        "skinparam arrowFontSize 7",
+        "skinparam sequenceLifeLineBorderColor #A0A4B0",
+        "skinparam sequenceGroupBorderColor #A0A4B0",
+        "skinparam sequenceGroupBackgroundColor #2B2D36",
+        "skinparam swimlaneBorderColor #A0A4B0",
+        "skinparam activityBarColor #A0A4B0",
+        "<style>",
+        "activityDiagram { circle { BackgroundColor #F5F5F5; LineColor #F5F5F5 } }",
+        "stateDiagram { circle { BackgroundColor #F5F5F5; LineColor #F5F5F5 } }",
+        "</style>",
+    ]
+    assert lines[19:21] == ["skinparam actorBackgroundColor #2B2D36", "skinparam actorBorderColor #A0A4B0"]
+    assert lines[-6:] == ["skinparam storageBorderColor #A0A4B0", "skinparam rectangle {", "  BorderColor<<e>> #A0A4B0",
+                          "  FontColor<<e>> #F5F5F5", "}", "@enduml"]  # the generator's stereotype colours follow
+    big = apply_style("@startuml\n@enduml", "plantuml", {**DEFAULT_STYLE, "font_size": 24}, "class").splitlines()
+    assert "skinparam titleFontSize 34" in big and "skinparam arrowFontSize 26" in big
+
+
+def test_plantuml_style_goes_after_the_start_line_or_first():
+    lines = apply_style("' comment\n@startuml\nA -> B\n@enduml", "plantuml", DEFAULT_STYLE, "class").splitlines()
+    assert lines[:3] == ["' comment", "@startuml", "skinparam backgroundColor #FFFFFF"] and lines[-2:] == ["A -> B", "@enduml"]
+    bare = apply_style("A -> B", "plantuml", {**DEFAULT_STYLE, "direction": "TB"}, "class").splitlines()
+    assert bare[:2] == ["top to bottom direction", "skinparam backgroundColor #FFFFFF"] and bare[-1] == "A -> B"
+
+
+def test_graphviz_defaults_in_full():
+    out = apply_style("digraph G {\n  a -> b [fontsize=11];\n}", "graphviz", {**DARK, "direction": "LR", "font_size": 10}, "dfd")
+    assert out == (
+        "digraph G {\n"
+        '  graph [bgcolor="#1E1E24", fontcolor="#F5F5F5", fontsize=11.7, rankdir=LR];\n'
+        '  node [color="#A0A4B0", fontcolor="#F5F5F5", fontsize=11.7];\n'
+        '  edge [color="#A0A4B0", fontcolor="#F5F5F5", fontsize=11.7];\n'
+        "  a -> b [fontsize=9.2];\n"
+        "}"
+    )
+    assert "fontsize=8.2" in apply_style("digraph G { a [fontsize=11]; }", "graphviz", {**DEFAULT_STYLE, "font_size": 9}, "dfd")
+    nested = apply_style("digraph G { subgraph cluster_a { a; } }", "graphviz", DEFAULT_STYLE, "dfd")
+    assert nested.startswith("digraph G {\n  graph [") and nested.endswith(" subgraph cluster_a { a; } }")
+    assert apply_style("a -> b", "graphviz", DARK, "dfd") == "a -> b"  # no graph body to put defaults in
+    auto = apply_style("digraph G { a -> b; }", "graphviz", DEFAULT_STYLE, "dfd")
+    assert auto.splitlines()[1] == '  graph [bgcolor="#FFFFFF", fontcolor="#1F2933", fontsize=14];'  # no rankdir added
+
+
+def test_mermaid_init_line_in_full():
+    out = apply_style("flowchart LR\n  classDef x fill:#fff,stroke:#123456,color:#333333", "mermaid", {**DARK, "font_size": 9}, "dfd")
+    assert out == (
+        '%%{init: {"theme": "base", "themeVariables": {"background": "#1E1E24", "primaryColor": "#2B2D36", '
+        '"primaryTextColor": "#F5F5F5", "primaryBorderColor": "#A0A4B0", "lineColor": "#A0A4B0", '
+        '"textColor": "#F5F5F5", "fontSize": "12px"}}}%%\n'
+        "flowchart LR\n"
+        "  classDef x fill:#2B2D36,stroke:#A0A4B0,color:#F5F5F5"  # a white fill is a fill, not a label colour
+    )
+
 def test_export_style():
     saved = styling.style_for
     styling.style_for = lambda _id: DARK  # e.g. inherited from the version before the move
@@ -192,7 +259,9 @@ def test_endpoints():
 
 
 if __name__ == "__main__":
-    for test in (test_parse_style, test_plantuml, test_graphviz, test_mermaid, test_export_style, test_endpoints):
+    for test in (test_parse_style, test_plantuml, test_graphviz, test_mermaid, test_plantuml_style_block_in_full,
+                 test_plantuml_style_goes_after_the_start_line_or_first, test_graphviz_defaults_in_full,
+                 test_mermaid_init_line_in_full, test_export_style, test_endpoints):
         test()
         print("ok", test.__name__)
     print("styling tests passed")

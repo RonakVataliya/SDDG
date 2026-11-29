@@ -1,4 +1,4 @@
-/** Raj: comments and issue reports (FR32, FR27a-b) on the Review page: empty state, post, resolve, issue report, @mention,
+/** Raj: comments and issue reports on the Review page: empty state, post, resolve, issue report, @mention,
  * and a Viewer who can post but cannot resolve someone else's thread. */
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'

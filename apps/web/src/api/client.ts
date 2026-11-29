@@ -14,7 +14,7 @@ export type ExtractedItem = Schemas['ExtractedItem']
 export type ItemCategory = Schemas['ItemCategory']
 export type RequirementStatement = Schemas['RequirementStatement']
 export type StatementConflict = Schemas['StatementConflict']
-// Notifications bell, invitations (FR24a) and traceability (FR17)
+// Notifications bell, invitations and traceability
 export type ServerNotification = Schemas['Notification'] // not "Notification": that is a browser global
 export type NotificationList = Schemas['NotificationList']
 export type Invitation = Schemas['Invitation']
@@ -82,7 +82,7 @@ const authMiddleware: Middleware = {
   },
   onResponse({ response }) {
     serverStatus.setWaking(WAKING_STATUSES.has(response.status))
-    // NFR4a: an expired or revoked token is rejected by the API; send the user back to login.
+    // An expired or revoked token is rejected by the API; send the user back to login.
     if (response.status === 401) void auth.handleUnauthorized()
     return response
   },

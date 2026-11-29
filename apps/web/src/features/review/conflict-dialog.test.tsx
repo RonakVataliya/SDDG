@@ -1,4 +1,4 @@
-/** Raj: edit conflict check (FR24f). Priya saves R-001 while it is open in the editor; saving shows both versions,
+/** Raj: edit conflict check. Priya saves R-001 while it is open in the editor; saving shows both versions,
  * and each of the three buttons does what it says. */
 import { configure, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -37,7 +37,7 @@ async function conflictOpen() {
   return { user, dialog: await screen.findByRole('dialog') }
 }
 
-describe('Edit conflict (FR24f)', () => {
+describe('Edit conflict', () => {
   it('shows who saved, both versions with the changed words marked, and saves nothing', async () => {
     const { dialog } = await conflictOpen()
     expect(within(dialog).getByRole('heading', { name: 'Someone else changed R-001' })).toBeInTheDocument()

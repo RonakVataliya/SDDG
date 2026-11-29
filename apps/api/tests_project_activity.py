@@ -1,4 +1,4 @@
-"""Activity log tab (FR22): GET /projects/{id}/activity. Owners and System Administrators only; newest first; filter by
+"""Activity log tab: GET /projects/{id}/activity. Owners and System Administrators only; newest first; filter by
 what happened (members, requirements, diagrams, comments) and by person; rows carry IDs and small values, never text.
 
 Runs against the Postgres in DATABASE_URL, no AI calls. Throwaway users and project, deleted at the end.

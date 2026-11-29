@@ -1,4 +1,4 @@
-"""Stream 5, project side (FR3b, FR3e, FR20, FR21): rename, delete and archive a project (Owner only), the coverage
+"""Stream 5, project side: rename, delete and archive a project (Owner only), the coverage
 summary and the combined report (any member)."""
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import HTMLResponse
@@ -13,7 +13,7 @@ router = APIRouter()
 
 
 def require_owner(project_id, user):
-    """Owner only (FR24e): rename, delete, archive, client details. Any Owner, not only the creator; another member
+    """Owner only: rename, delete, archive, client details. Any Owner, not only the creator; another member
     gets 403 and an outsider 404."""
     return require_project(project_id, user, need="own")
 
@@ -53,14 +53,14 @@ def reopen_project(project_id: str, user: User = Depends(get_current_user)):
 
 @router.get("/projects/{project_id}/coverage")
 def get_coverage(project_id: str, user: User = Depends(get_current_user)):
-    """FR20: coverage totals and one row per requirement (see core/reporting.coverage)."""
+    """Coverage totals and one row per requirement (see core/reporting.coverage)."""
     require_project(project_id, user)
     return coverage(project_id)
 
 
 @router.get("/projects/{project_id}/report.html", response_class=HTMLResponse)
 def get_report(project_id: str, user: User = Depends(get_current_user)):
-    """FR21: the combined report as one self-contained, print-styled page (the browser saves it as PDF): cover,
+    """The combined report as one self-contained, print-styled page (the browser saves it as PDF): cover,
     coverage, requirements, the latest version of each diagram, open issues and tests."""
     project = require_project(project_id, user)
     latest = sorted(latest_versions(diagram_versions(db.diagram_rows(project_id))).values(), key=lambda v: v[0])

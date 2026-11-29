@@ -1,7 +1,7 @@
 import { ApiError } from '@/api/errors'
 import { retryDelay, shouldRetry } from './query-client'
 
-describe('FR30c retry policy', () => {
+describe('Retry policy', () => {
   it('keeps retrying while the server is waking (503 or network error)', () => {
     expect(shouldRetry(10, new ApiError(503, 'waking'))).toBe(true)
     expect(shouldRetry(10, new TypeError('Failed to fetch'))).toBe(true)

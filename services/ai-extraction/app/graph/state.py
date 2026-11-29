@@ -32,10 +32,10 @@ class ExtractionState(TypedDict, total=False):
     # Nodes this run is for (including ones extracted earlier); merge only suggests what applies to them.
     active_nodes: List[str]
 
-    # FR4g output
+    # Output of the split step
     requirements: List[RequirementStatement]
 
-    # FR4a-f outputs
+    # Outputs of the extraction steps
     actors: List[Actor]
     entities: List[Entity]
     processes: List[Process]
@@ -44,7 +44,7 @@ class ExtractionState(TypedDict, total=False):
     interactions: List[Interaction]
     relationships: List[Relationship]
 
-    # Observability (X11 / TE4), accumulated across parallel branches
+    # Observability, accumulated across parallel branches
     node_timings: Annotated[List[dict], operator.add]
     issues: List[ExtractionIssue]
     suggestions: List[ExtractionSuggestion]

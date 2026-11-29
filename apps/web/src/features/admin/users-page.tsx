@@ -14,7 +14,7 @@ import { ago } from './time'
 
 const item = 'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-ink/5'
 
-/** FR23a-d: every account, searchable, 25 per page, with deactivate and reactivate. */
+/** Every account, searchable, 25 per page, with deactivate and reactivate. */
 export function UsersPage() {
   const [text, setText] = useState('')
   const [q, setQ] = useState('')

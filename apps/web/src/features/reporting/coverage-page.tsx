@@ -13,7 +13,7 @@ import { plural } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
 import { openReport, printReport } from './report'
 
-/** FR20: which requirements the latest version of each diagram represents. */
+/** Which requirements the latest version of each diagram represents. */
 export function CoveragePage() {
   const { project } = useWorkspace()
   const { data, error, isPending } = useRequirementCoverage(project.id)
@@ -70,7 +70,7 @@ export function CoveragePage() {
         <Notice title="No requirements yet">Add requirements on the Input step to see which diagrams cover them.</Notice>
       ) : (
         <>
-          {/* FR17e: the same model item named differently across diagrams, with "Apply this name to all diagrams". */}
+          {/* The same model item named differently across diagrams, with "Apply this name to all diagrams". */}
           <NamingFlag projectId={project.id} role={project.role} />
           <p className="text-sm text-slate" data-testid="coverage-totals">
             {plural(data.total, 'requirement')} · {data.with_diagrams} covered by a diagram · {data.not_represented} not represented ·{' '}

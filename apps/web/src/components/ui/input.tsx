@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { cn } from '@/lib/utils'
 
 export const fieldClass =
-  'w-full rounded-[9px] border border-rule-strong bg-field px-3 text-[14.5px] text-ink placeholder:text-slate/70 focus-visible:border-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent/20 aria-invalid:border-danger aria-invalid:ring-danger/15 disabled:opacity-60'
+  'w-full rounded-[9px] border border-rule-strong bg-field px-3 text-[14.5px] text-ink placeholder:text-slate focus-visible:border-accent focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent/20 aria-invalid:border-danger aria-invalid:ring-danger/15 disabled:opacity-60'
 
 export function Input({ className, ...props }: React.ComponentProps<'input'>) {
   return <input className={cn(fieldClass, 'h-10', className)} {...props} />

@@ -3,7 +3,7 @@ import { ApiError } from '@/api/errors'
 import { ConsentDialog } from '@/features/privacy/consent-dialog'
 
 /**
- * X8: the server refuses AI requests without current consent (403, code consent_required). Wrap the request in
+ * The server refuses AI requests without current consent (403, code consent_required). Wrap the request in
  * run(): if it is refused for that reason, the consent dialog opens and the request is sent again once the user
  * agrees. Render `dialog` once in the component.
  */

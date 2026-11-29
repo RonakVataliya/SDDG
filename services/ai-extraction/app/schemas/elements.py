@@ -1,5 +1,5 @@
 """
-Schemas for the design elements extracted by FR4a-FR4f. Every element
+Schemas for the design elements extracted from the requirements. Every element
 carries `source_refs` (requirement IDs) so downstream diagram-generation
 can trace a diagram element back to the requirement(s) it came from, and
 so the frontend can highlight provenance.

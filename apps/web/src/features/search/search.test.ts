@@ -1,5 +1,5 @@
 import type { ExtractedItem, RequirementStatement } from '@/api/client'
-import { buildResults, filterResults, findById, looksLikeId, type Filters } from './search'
+import { buildResults, filterResults, findById, looksLikeId, STATUSES, type Filters } from './search'
 
 const statements: RequirementStatement[] = [
   { id: 'st_1', ref: 'R-001', text: 'The librarian shall issue a book to a member.', source: { document: 'Pasted text' } },
@@ -70,4 +70,37 @@ describe('mixed categories', () => {
 describe('empty results', () => {
   it('no keyword match', () => expect(ids({ query: 'zzz' })).toEqual([]))
   it('a diagram type with no diagrams', () => expect(ids({ types: ['sequence'] })).toEqual([]))
+})
+
+describe('details', () => {
+  it('ignores spaces around a keyword', () => expect(ids({ query: '  overdue ' })).toEqual(['R-002']))
+
+  it('recognises only a whole ID, with spaces around it allowed', () => {
+    expect(looksLikeId(' R-001 ')).toBe(true)
+    expect(looksLikeId('dg_abc')).toBe(true)
+    expect(looksLikeId('see R-001')).toBe(false)
+    expect(looksLikeId('R-001 please')).toBe(false)
+  })
+
+  it('never opens an extracted item by ID', () => expect(findById(all, 'it_1')).toBeUndefined())
+
+  it('builds one result per requirement, item and diagram', () => {
+    expect(all.find((r) => r.id === 'R-001')).toEqual({
+      kind: 'requirement', id: 'R-001', title: 'The librarian shall issue a book to a member.', subtitle: 'Requirement',
+      to: '../review?requirement=R-001', fields: ['The librarian shall issue a book to a member.'],
+      statuses: ['flagged'], // from the flagged item Member, not from the clean item Librarian
+    })
+    expect(all.find((r) => r.id === 'it_1')).toMatchObject({ kind: 'item', to: '../items', statuses: [] })
+    expect(all.find((r) => r.id === 'dg_1')).toMatchObject({ kind: 'diagram', subtitle: 'Use Case diagram', diagramType: 'use_case' })
+  })
+
+  it('marks exported diagrams and names the status filters', () => {
+    expect(all.find((r) => r.id === 'dg_2')?.statuses).toEqual(['exported'])
+    expect(all.find((r) => r.id === 'dg_1')?.statuses).toEqual([])
+    expect(STATUSES).toEqual([
+      { value: 'flagged', label: 'Flagged' },
+      { value: 'unresolved', label: 'Unresolved' },
+      { value: 'exported', label: 'Exported' },
+    ])
+  })
 })

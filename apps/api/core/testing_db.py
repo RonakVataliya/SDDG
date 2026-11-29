@@ -34,11 +34,6 @@ def get_statement(pid, sid):
     return next((s for s in db.get_statements(pid) if s["id"] == sid), None)
 
 
-def statement_hashes(pid):
-    """Statement id -> hash of its current text."""
-    return {s["id"]: requirement_hash(s["text"]) for s in db.get_statements(pid)}
-
-
 # ---------------------------------------------------------------------------------------------------------------------
 # Test design (AI request 1 output)
 # ---------------------------------------------------------------------------------------------------------------------

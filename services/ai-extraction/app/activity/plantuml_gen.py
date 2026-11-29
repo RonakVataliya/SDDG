@@ -63,7 +63,7 @@ def to_plantuml(spec: ActivitySpec) -> str:
                 lines.append("fork" if n == 0 else "fork again")
                 lines += branch_lines(branch, "  ")
             lines.append("end fork")
-        elif block.kind == K.LOOP:
+        else:  # K.LOOP
             branch = block.branches[0]
             lines.append(f"while ({puml(block.question, 80) or 'repeat?'}) is ({puml(branch.condition, 40) or 'yes'})")
             lines += branch_lines(branch, "  ")

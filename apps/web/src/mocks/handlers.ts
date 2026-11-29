@@ -26,6 +26,21 @@ const base = env.apiUrl.replace(/\/$/, '')
 const u = (path: string) => `${base}${path}`
 const fail = (status: number, detail: string, code?: string) => HttpResponse.json({ detail, code }, { status })
 
+type ClientBody = { client_name?: string | null; contact_email?: string | null }
+/** A project's client details, checked like the API's ProjectClient (used on create and on the client update):
+ *  blank means none, the email must look like one and is stored lowercased. */
+function clientFields(body: ClientBody) {
+  const client_name = body.client_name?.trim() || null
+  const contact = body.contact_email?.trim() || null
+  // Same shape as the API's validation error (FastAPI puts a list in detail, not a string).
+  if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact))
+    return HttpResponse.json(
+      { detail: [{ type: 'value_error', loc: ['body', 'contact_email'], msg: 'Value error, Enter a valid email address.' }] },
+      { status: 422 },
+    )
+  return { client_name, contact_email: contact?.toLowerCase() ?? null }
+}
+
 let coldStartRemaining = env.mockColdStart ? 4 : 0
 
 /** Resolves the caller from the bearer token: a mock token or a real Supabase JWT. */
@@ -43,7 +58,7 @@ function caller(request: Request): string | null {
 
 type Ctx = { email: string; params: Record<string, string | readonly string[] | undefined>; request: Request }
 
-/** Wraps a handler with latency, the cold-start simulation (FR30c) and the 401 check (NFR4a). */
+/** Wraps a handler with latency, the cold-start simulation and the 401 check. */
 function authed(fn: (ctx: Ctx) => Response | Promise<Response>): HttpResponseResolver {
   return async ({ request, params }) => {
     await delay(env.useMocks ? 250 : 0)
@@ -80,15 +95,15 @@ export const handlers = [
   ...testingHandlers({ u, authed, ownedProject, fail, notFound }),
   // Stories backlog (3.4): src/mocks/stories.ts
   ...storiesHandlers({ u, authed, ownedProject, fail, notFound }),
-  // Admin console (FR23): src/mocks/admin.ts
+  // Admin console: src/mocks/admin.ts
   ...adminHandlers({ u, authed, fail }),
-  // Project Activity tab (FR22): src/mocks/activity.ts
+  // Project Activity tab: src/mocks/activity.ts
   ...activityHandlers({ u, authed, ownedProject, notFound }),
   // System design (Feature 4): src/mocks/design.ts
   ...designHandlers({ u, authed, ownedProject, fail, notFound }),
-  // Bell, invitations (FR24a) and traceability (FR17): src/mocks/collab.ts
+  // Bell, invitations and traceability: src/mocks/collab.ts
   ...collabHandlers({ u, authed, ownedProject, fail, notFound, projectView }, http),
-  // Comments and issue reports (FR32, FR27a-b): src/mocks/comments.ts
+  // Comments and issue reports: src/mocks/comments.ts
   ...commentsHandlers({ u, authed, ownedProject, fail, notFound }),
 
   http.get(
@@ -125,7 +140,7 @@ export const handlers = [
           .projects.filter((p) => p.owner === email)
           .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
           .map(projectView),
-        // FR24a: a project you joined through an invitation is in your list too, with the role you were given.
+        // A project you joined through an invitation is in your list too, with the role you were given.
         ...acceptedProjects(email).map(({ project, role, joined_at, owner_email }) => ({
           ...projectView(project),
           role,
@@ -138,13 +153,15 @@ export const handlers = [
   http.post(
     u('/projects'),
     authed(async ({ email, request }) => {
-      const { name } = (await request.json()) as { name: string }
-      const trimmed = (name ?? '').trim()
+      const body = (await request.json()) as ClientBody & { name: string }
+      const client = clientFields(body)
+      if (client instanceof Response) return client
+      const trimmed = (body.name ?? '').trim()
       if (trimmed.length < 1 || trimmed.length > 100) return fail(422, 'Project names must be 1–100 characters.')
       if (getDb().projects.some((p) => p.owner === email && p.name.toLowerCase() === trimmed.toLowerCase()))
         return fail(409, `You already have a project called “${trimmed}”.`, 'duplicate_name')
       const at = new Date().toISOString()
-      const row = { id: uid('pr'), name: trimmed, owner: email, created_at: at, updated_at: at, confirmed_at: null }
+      const row = { id: uid('pr'), name: trimmed, owner: email, created_at: at, updated_at: at, confirmed_at: null, ...client }
       getDb().projects.push(row)
       save()
       return HttpResponse.json(projectView(row), { status: 201 })
@@ -216,24 +233,16 @@ export const handlers = [
     authed(async ({ email, params, request }) => {
       const p = ownedProject(email, params.project_id)
       if (!p) return notFound()
-      const body = (await request.json()) as { client_name?: string | null; contact_email?: string | null }
-      const client = body.client_name?.trim() || null
-      const contact = body.contact_email?.trim() || null
-      // Same shape as the API's validation error (FastAPI puts a list in detail, not a string).
-      if (contact && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact))
-        return HttpResponse.json(
-          { detail: [{ type: 'value_error', loc: ['body', 'contact_email'], msg: 'Value error, Enter a valid email address.' }] },
-          { status: 422 },
-        )
-      p.client_name = client
-      p.contact_email = contact?.toLowerCase() ?? null
+      const client = clientFields(await request.json())
+      if (client instanceof Response) return client
+      Object.assign(p, client)
       touch(p.id)
       save()
       return HttpResponse.json(projectView(p))
     }),
   ),
 
-  // Members page (FR24c): same rules as the API, including "a project always keeps an Owner".
+  // Members page: same rules as the API, including "a project always keeps an Owner".
   http.get(
     u('/projects/:project_id/members'),
     authed(({ email, params }) => {
@@ -281,7 +290,7 @@ export const handlers = [
     authed(async ({ email, params, request }) => {
       const p = ownedProject(email, params.project_id)
       if (!p) return notFound()
-      // X8: the server refuses to send anything to the AI provider without current consent.
+      // The server refuses to send anything to the AI provider without current consent.
       if (getDb().consent[email]?.version !== AI_SECTION_VERSION)
         return fail(403, 'Agree to AI processing before submitting requirements.', 'consent_required')
       const { text } = (await request.json()) as { text: string }
@@ -487,7 +496,7 @@ export const handlers = [
       if (!p || !st) return notFound()
       const { text, label, base_revision } = (await request.json()) as { text?: string; label?: string | null; base_revision?: number }
       if (text !== undefined && !text.trim()) return fail(422, 'Requirement text can’t be empty.')
-      // --- Raj: edit conflict check (FR24f): same 409 as the API when the stored revision is newer ---
+      // --- Raj: edit conflict check: same 409 as the API when the stored revision is newer ---
       const stored = st.revision ?? 1
       if (base_revision !== undefined && base_revision !== stored) {
         const last = getDb().lastSaved?.[st.id]
@@ -509,7 +518,7 @@ export const handlers = [
       }
       if (label) st.label = label
       st.revision = (st.revision ?? 1) + 1 // every save counts up, like the API
-      if (text !== undefined) markOutOfDate(p.id) // FR17c
+      if (text !== undefined) markOutOfDate(p.id) // the project's diagrams no longer match
       resetModel(p.id)
       save()
       return HttpResponse.json(st)
@@ -523,7 +532,7 @@ export const handlers = [
       if (!p || !(db.statements[p.id] ?? []).some((s) => s.id === params.statement_id)) return notFound()
       db.statements[p.id] = db.statements[p.id].filter((s) => s.id !== params.statement_id)
       db.flags[p.id] = (db.flags[p.id] ?? []).filter((f) => f.statement_id !== params.statement_id && f.related_statement_id !== params.statement_id)
-      markOutOfDate(p.id) // FR17c
+      markOutOfDate(p.id) // the project's diagrams no longer match
       resetModel(p.id)
       save()
       return new HttpResponse(null, { status: 204 })
@@ -562,7 +571,7 @@ export const handlers = [
       if (body.name !== undefined && !body.name.trim()) return fail(422, 'Name cannot be empty.')
       if (body.name !== undefined) item.name = body.name.trim()
       if (body.description !== undefined) item.description = body.description
-      if (item.origin === 'system-extracted') item.origin = 'user-edited' // FR5b
+      if (item.origin === 'system-extracted') item.origin = 'user-edited' // an edited item is no longer marked as extracted
       item.revision = (item.revision ?? 1) + 1
       touch(p.id) // requirements-first: an item fix only makes diagrams stale
       save()
@@ -586,7 +595,7 @@ export const handlers = [
     authed(async ({ email, params, request }) => {
       const p = ownedProject(email, params.project_id)
       if (!p) return notFound()
-      // FR5e: enforced on the server, not only by the disabled button.
+      // Enforced on the server, not only by the disabled button.
       if (!p.confirmed_at) return fail(409, 'Confirm the requirements before generating.', 'not_confirmed')
       const { diagram_types } = (await request.json()) as { diagram_types: string[] }
       if (diagram_types.some((t) => t !== 'use_case'))
@@ -873,7 +882,7 @@ function latestOnly(names: Record<string, string>) {
   return Object.fromEntries([...newest].map(([folder, [id]]) => [id, folder]))
 }
 
-/** Draws the SVG on a canvas at `scale` (capped so the longest side stays within 8,000 px, as in FR18a). */
+/** Draws the SVG on a canvas at `scale` (capped so the longest side stays within 8,000 px, like the real export). */
 async function rasterise(svg: string, scale: number) {
   const img = new Image()
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
@@ -895,7 +904,7 @@ async function rasterise(svg: string, scale: number) {
   return { canvas, width: img.width, height: img.height }
 }
 
-/** Stand-in for the backend's PNG export (FR18a): 2x scale, longest side capped at 8,000 px. */
+/** Stand-in for the backend's PNG export: 2x scale, longest side capped at 8,000 px. */
 async function svgToPng(svg: string): Promise<Blob> {
   const { canvas } = await rasterise(svg, 2)
   return new Promise((res) => canvas.toBlob((b) => res(b!), 'image/png'))
@@ -991,7 +1000,7 @@ function flagHandlers() {
             const st = (getDb().statements[p.id] ?? []).find((s) => s.id === flag.statement_id)
             if (st) st.text = fix
             resolve()
-            markOutOfDate(p.id) // FR17c
+            markOutOfDate(p.id) // the project's diagrams no longer match
             resetModel(p.id)
             // The fix also settles the other side of a conflict.
             for (const f of getDb().flags[p.id] ?? [])

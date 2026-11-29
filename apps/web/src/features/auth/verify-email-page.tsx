@@ -9,7 +9,7 @@ import { AuthLayout } from './auth-layout'
 
 /**
  * Two jobs:
- * 1. After sign-up: "check your inbox" with a resend button (the link is valid for 24 h, FR28a).
+ * 1. After sign-up: "check your inbox" with a resend button (the link is valid for 24 h).
  * 2. Landing page for the emailed link: Supabase reads the token from the URL and signs the user in.
  */
 export function VerifyEmailPage() {

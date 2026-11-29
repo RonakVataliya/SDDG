@@ -79,7 +79,7 @@ def is_rate_limited(exc: BaseException) -> bool:
 
 
 def is_retryable(exc: BaseException) -> bool:
-    """FR30a: retry rate limits, timeouts, connection and server errors, and malformed structured output (the
+    """Retry rate limits, timeouts, connection and server errors, and malformed structured output (the
     model may get it right next time, including Groq's 400 for an invalid tool call). Never retry a bad request
     or a rejected key: it cannot succeed."""
     if isinstance(exc, MalformedOutputError):

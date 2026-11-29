@@ -46,7 +46,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current AI-processing consent (NFR5d) */
+        /** Current AI-processing consent */
         get: {
             parameters: {
                 query?: never;
@@ -68,7 +68,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Record consent with timestamp and policy version (X8) */
+        /** Record consent with timestamp and policy version */
         post: {
             parameters: {
                 query?: never;
@@ -106,7 +106,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Projects the caller is a member of (FR3c) */
+        /** Projects the caller is a member of */
         get: {
             parameters: {
                 query?: never;
@@ -128,7 +128,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a project; the creator becomes Owner (FR3a) */
+        /** Create a project; the creator becomes Owner */
         post: {
             parameters: {
                 query?: never;
@@ -206,7 +206,7 @@ export interface paths {
                         "application/json": components["schemas"]["Project"];
                     };
                 };
-                /** @description Not found or no access (NFR4) */
+                /** @description Not found or no access */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -528,7 +528,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Everyone in the project with their role and join date (any member, FR24c) */
+        /** Everyone in the project with their role and join date (any member) */
         get: {
             parameters: {
                 query?: never;
@@ -907,7 +907,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit pasted requirement text (FR1a) and start extraction */
+        /** Submit pasted requirement text and start extraction */
         post: {
             parameters: {
                 query?: never;
@@ -932,7 +932,7 @@ export interface paths {
                         "application/json": components["schemas"]["Job"];
                     };
                 };
-                /** @description No AI consent recorded (X8) */
+                /** @description No AI consent recorded */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -958,7 +958,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Requirement statements R-001… (FR4g) */
+        /** Requirement statements R-001… */
         get: {
             parameters: {
                 query?: never;
@@ -1086,7 +1086,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Someone saved since base_revision; nothing was overwritten (Raj */
+                /** @description Someone saved since base_revision; nothing was overwritten (Raj) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1314,7 +1314,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Extracted items, paginated (FR5a) */
+        /** Extracted items, paginated */
         get: {
             parameters: {
                 query?: {
@@ -1365,7 +1365,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Edit an item; origin becomes user-edited (FR5b) and confirmation is cleared (FR5e) */
+        /** Edit an item; origin becomes user-edited and confirmation is cleared */
         patch: {
             parameters: {
                 query?: never;
@@ -1406,7 +1406,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm the current extraction (FR5e) */
+        /** Confirm the current extraction */
         post: {
             parameters: {
                 query?: never;
@@ -1446,7 +1446,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a generation run with a locked diagram-type selection (FR9d) */
+        /** Start a generation run with a locked diagram-type selection */
         post: {
             parameters: {
                 query?: never;
@@ -1471,7 +1471,7 @@ export interface paths {
                         "application/json": components["schemas"]["Job"];
                     };
                 };
-                /** @description Extraction not confirmed (FR5e) */
+                /** @description Extraction not confirmed */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1497,7 +1497,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Requirement coverage (FR20, any member); only the latest version of each diagram counts */
+        /** Requirement coverage (any member); only the latest version of each diagram counts */
         get: {
             parameters: {
                 query?: never;
@@ -1793,7 +1793,7 @@ export interface paths {
                         "application/json": components["schemas"]["Job"];
                     };
                 };
-                /** @description No AI consent recorded (X8) */
+                /** @description No AI consent recorded */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2052,7 +2052,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Job status, polled by the progress indicator (FR10g) */
+        /** Job status, polled by the progress indicator */
         get: {
             parameters: {
                 query?: never;
@@ -2185,7 +2185,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The rendered diagram as PNG (shown in the viewer; FR18a — 2x, capped at 8000 px), SVG or PDF, downloaded by Export. Pictures are drawn with the diagram's saved style (#38). */
+        /** The rendered diagram as PNG (shown in the viewer; 2x, capped at 8000 px), SVG or PDF, downloaded by Export. Pictures are drawn with the diagram's saved style (#38). */
         get: {
             parameters: {
                 query: {
@@ -2470,7 +2470,7 @@ export interface paths {
                         "application/json": components["schemas"]["Job"];
                     };
                 };
-                /** @description No AI consent recorded (X8) */
+                /** @description No AI consent recorded */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2642,7 +2642,7 @@ export interface paths {
                         "application/json": components["schemas"]["Job"];
                     };
                 };
-                /** @description No AI consent recorded (X8) */
+                /** @description No AI consent recorded */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3620,7 +3620,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The project's activity log (FR22), newest first, 25 per page. Owners and administrators only (Editor or Viewer 403, not a member 404). IDs and small values only, never requirement text. */
+        /** The project's activity log, newest first, 25 per page. Owners and administrators only (Editor or Viewer 403, not a member 404). IDs and small values only, never requirement text. */
         get: {
             parameters: {
                 query?: {
@@ -3679,7 +3679,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The bell (FR24a, FR32). Newest 50 notifications and the unread count. */
+        /** The bell. Newest 50 notifications and the unread count. */
         get: {
             parameters: {
                 query?: never;
@@ -3858,7 +3858,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Invite someone by email (FR24a). Owners and administrators only; expires after 7 days. */
+        /** Invite someone by email. Owners and administrators only; expires after 7 days. */
         post: {
             parameters: {
                 query?: never;
@@ -4092,7 +4092,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** FR17d. How this version of an edited diagram drifted from the requirements (nothing is stored) */
+        /** How this version of an edited diagram drifted from the requirements (nothing is stored) */
         get: {
             parameters: {
                 query?: never;
@@ -4132,7 +4132,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** FR17e. Model items the latest version of each diagram names differently (matched by model item ID) */
+        /** Model items the latest version of each diagram names differently (matched by model item ID) */
         get: {
             parameters: {
                 query?: never;
@@ -4333,7 +4333,7 @@ export interface components {
             target_id: string;
             /** @description 1 to 2000 characters after trimming */
             body: string;
-            /** @description Send as an issue report (FR27a) */
+            /** @description Send as an issue report */
             is_issue_report?: boolean;
             /** @description User ids of project members picked with @ */
             mentions?: string[];
@@ -4518,7 +4518,7 @@ export interface components {
             instruction: string | null;
             /** @description 1 for a fresh generation; each edited version is its parent's revision plus one */
             revision?: number;
-            /** @description FR17c: a requirement this diagram draws was edited or deleted after it was drawn (set by the server, in the list only). Stays true until a new generation of this diagram type is made; editing the diagram does not clear it. */
+            /** @description A requirement this diagram draws was edited or deleted after it was drawn (set by the server, in the list only). Stays true until a new generation of this diagram type is made; editing the diagram does not clear it. */
             out_of_date?: boolean;
         };
         DiagramElement: {

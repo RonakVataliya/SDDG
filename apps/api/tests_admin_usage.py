@@ -1,4 +1,4 @@
-"""Admin Usage page (FR25a-c, NFR1): GET /admin/usage.
+"""Admin Usage page: GET /admin/usage.
 
 Runs against the Postgres in DATABASE_URL. The database may already hold other data, so counts are checked as changes
 from before the test seeded its own rows, and the percentiles are checked against an independent Python calculation
@@ -84,7 +84,7 @@ def check(client):
     assert u['storage_bytes'] == before['storage_bytes'] + SIZE and u['storage_limit_bytes'] == 500 * 1024 * 1024
     assert u['limits'] == {'max_document_bytes': 10 * 1024 * 1024, 'max_documents_per_project': 15, 'max_pages_per_project': 100}
 
-    # NFR1: median and 95th percentile of the finished generation runs of the last 7 days, against 60 s and 120 s.
+    # Median and 95th percentile of the finished generation runs of the last 7 days, against 60 s and 120 s.
     secs = [float(r[0]) for r in sql("SELECT extract(epoch FROM finished_at - started_at) FROM jobs WHERE kind = 'generation' "
                                      "AND status = 'succeeded' AND started_at IS NOT NULL AND finished_at > now() - interval '7 days'")]
     g = u['generation']

@@ -1,5 +1,5 @@
 /**
- * MOCK ONLY. Stands in for DG's Kroki renderer (X12). The real backend returns a still PNG, so the mock builds a small
+ * MOCK ONLY. Stands in for DG's Kroki renderer. The real backend returns a still PNG, so the mock builds a small
  * model, draws it as SVG, and the export handler rasterises that SVG. Edits (mocks/edit.ts) change the model and redraw.
  */
 import type { ExtractedItem } from '@/api/client'
@@ -8,7 +8,7 @@ import type { DiagramStyle } from '@/features/viewer/style'
 export type UseCaseModel = {
   system: string
   actors: { id: string; name: string }[]
-  /** `assumed`: no requirement mentions it (DR2a), drawn dashed amber. */
+  /** `assumed`: no requirement mentions it, drawn dashed amber. */
   cases: { id: string; name: string; assumed: boolean }[]
   links: { actor: string; case: string }[]
 }
@@ -23,7 +23,7 @@ export function buildUseCaseModel(items: ExtractedItem[], systemName: string): U
   return {
     system: systemName,
     actors: actors.map((a) => ({ id: a.id, name: a.name })),
-    // An LLM typically adds "Log in" even when no requirement mentions it: exactly what DR2a must expose.
+    // An LLM typically adds "Log in" even when no requirement mentions it: exactly what the assumed-element marking must expose.
     cases: [...useCases.map((u) => ({ id: u.id, name: u.name, assumed: false })), { id: 'assumed-login', name: 'Log in', assumed: true }],
     links: rels
       .filter((r) => r.source_item_id && r.target_item_id && useCases.some((u) => u.id === r.target_item_id))

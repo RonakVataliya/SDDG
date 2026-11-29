@@ -44,8 +44,8 @@ export function LayoutEditor({ projectId, layout, title, onClose }: { projectId:
     })
   }
 
+  // Save is disabled until something has moved and while a save is in flight
   async function saveMoves() {
-    if (!moved.length || save.isPending) return
     const body = Object.fromEntries(moved.map((e) => [e.id, { x: Math.round(positions[e.id].x), y: Math.round(positions[e.id].y) }]))
     const next = await save.mutateAsync({ diagramId: layout.diagram_id, positions: body }).catch(() => null)
     if (!next) return

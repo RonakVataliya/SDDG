@@ -1,4 +1,4 @@
-"""FR1/FR2 input parsing, format verification, extraction and limits."""
+"""Input parsing, format verification, extraction and limits."""
 from __future__ import annotations
 
 import asyncio
@@ -14,7 +14,7 @@ from typing import Any
 
 from fastapi import HTTPException, UploadFile
 
-MAX_FILE_BYTES = 10 * 1024 * 1024  # FR2a: exactly 10 MiB is accepted
+MAX_FILE_BYTES = 10 * 1024 * 1024  # Exactly 10 MiB is accepted
 MAX_PROJECT_PAGES = 100
 CHARS_PER_PAGE = 3000
 SUPPORTED_EXTENSIONS = {".pdf", ".docx"}

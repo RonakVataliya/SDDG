@@ -38,7 +38,6 @@ export function PrivacyPage() {
             Version {POLICY_VERSION} · effective {formatDate(POLICY_DATE)}
           </p>
           <h1 className="mt-2 text-[38px] font-semibold">Privacy Policy</h1>
-          <p className="mt-3 rounded-lg bg-amber-wash px-3 py-2 text-[13px] text-amber">Draft wording. The final text is being written by the team (task N3).</p>
           <div className="mt-8 space-y-8">
             {sections.map((s, i) => (
               <section

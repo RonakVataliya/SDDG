@@ -340,7 +340,7 @@ As a gate staff member, I want to scan tickets at the entrance.
         "interactions": [["Attendee", "Buy ticket"], ["Organiser", "Create event"], ["Organiser", "View ticket sales"],
                          ["Gate staff", "Scan ticket"]],
     }, forbidden=["Root Admin", "maintenance mode"]),
-    # Built below from this project's own SRS (FR1-FR30): the large, real-world document.
+    # Built below from this project's own SRS (30 functional requirements): the large, real-world document.
     None,
     doc("logistics", "Courier logistics platform (large)", "srs-shall", "\n".join(
         f"{i + 1}. {line}" for i, line in enumerate([

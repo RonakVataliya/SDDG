@@ -20,7 +20,7 @@ function line(n: ServerNotification) {
   if (n.type === 'admin_invited') return `${who} (administrator) invited ${n.invitation?.email ?? 'someone'} to ${project}`
   if (n.type === 'generation_ready') return `Your diagram is ready in ${project}`
   if (n.type === 'generation_failed') return `Generating a diagram in ${project} did not finish`
-  // FR32: the server sends the target's short label (a ref like R-006, or "Use Case diagram v3"), never the
+  // The server sends the target's short label (a ref like R-006, or "Use Case diagram v3"), never the
   // comment's text. Older notifications have no target, so they keep the wording they were written with.
   if (n.payload.target) return `${who} mentioned you on ${n.payload.target} in ${project}`
   return `${who} mentioned you in ${project}`
@@ -31,7 +31,7 @@ function destination(n: ServerNotification) {
   const projectId = n.payload.project_id
   if (!projectId) return null
   if (n.type === 'mention') {
-    // FR32: take them to the thing that was commented on, not to the comment: a requirement lives on Review.
+    // Take them to the thing that was commented on, not to the comment: a requirement lives on Review.
     if (n.payload.target_type === 'statement') return { to: `/projects/${projectId}/review`, label: 'View requirement' }
     if (n.payload.target_type === 'diagram' && n.payload.target_id)
       return { to: `/projects/${projectId}/diagrams/${n.payload.target_id}`, label: 'View diagram' }
@@ -54,15 +54,14 @@ function NotificationRow({ n, onDone }: { n: ServerNotification; onDone: () => v
   const accept = useAcceptInvitation()
   const markRead = useMarkRead()
   const unread = !n.read_at
-  const open = n.type === 'invitation' && n.invitation?.status === 'open'
+  const openInvite = n.type === 'invitation' && n.invitation?.status === 'open' ? n.invitation : null
   const where = destination(n)
   const failed = n.type === 'generation_failed'
 
-  async function onAccept() {
-    if (!n.invitation) return
-    const project = await accept.mutateAsync(n.invitation.id).catch(() => null)
+  async function onAccept(invite: NonNullable<ServerNotification['invitation']>) {
+    const project = await accept.mutateAsync(invite.id).catch(() => null)
     if (!project) return // the message stays in the row, so the dropdown is left open to try again
-    toast(`You joined ${project.name} as ${withArticle(n.invitation.role)}.`)
+    toast(`You joined ${project.name} as ${withArticle(invite.role)}.`)
     onDone()
     navigate(`/projects/${project.id}`)
   }
@@ -100,9 +99,9 @@ function NotificationRow({ n, onDone }: { n: ServerNotification; onDone: () => v
             {where.label}
           </Link>
         )}
-        {open && (
+        {openInvite && (
           <div className="mt-2 flex items-center gap-2">
-            <Button size="sm" onClick={onAccept} disabled={accept.isPending}>
+            <Button size="sm" onClick={() => onAccept(openInvite)} disabled={accept.isPending}>
               {accept.isPending ? <Spinner className="text-white" label="" /> : null} Accept
             </Button>
             {accept.isError && (
@@ -127,7 +126,7 @@ function NotificationRow({ n, onDone }: { n: ServerNotification; onDone: () => v
   )
 }
 
-/** FR24a: invitations and @mentions. The count is polled; the list is fetched when the dropdown is opened. */
+/** Invitations and @mentions. The count is polled; the list is fetched when the dropdown is opened. */
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const { data: count } = useUnreadCount()

@@ -1,4 +1,4 @@
-"""Supabase Postgres access. Schema: apps/api/migrations/ (python -m core.migrate, or AUTO_MIGRATE=true; see README)."""
+"""Supabase Postgres access. Schema: apps/api/schema.sql, then every file in apps/api/migrations/ in number order."""
 import json
 import logging
 import os
@@ -24,7 +24,7 @@ JSON_COLS = (
     "performance_targets", "limits", "set_values", "invalid_values", "classes", "boundaries", "test_data", "covers",
     "preconditions", "steps",
     "case_ids",
-    # Uploaded documents and statement metadata (FR1/FR2)
+    # Uploaded documents and statement metadata
     "skipped_pages", "metadata",
     "confirmations",  # stories (3.4)
     "section_content",  # design sections (4)
@@ -50,11 +50,11 @@ SECRET = {
     "documents": ("filename",),
     "stories": ("role_text", "goal_text", "reason_text", "confirmations"),  # 3.4
     "design_sections": ("section_content",),  # 4: {content, derived} of each design section
-    "comments": ("body",),  # comments and issue reports (FR32, FR27)
+    "comments": ("body",),  # comments and issue reports
 }
 SECRET_COLS = {c for cols in SECRET.values() for c in cols} | {"statement_text"}  # statement_text: alias in list_flags
 
-# FR1b/FR2/FR3 project limits for uploaded documents.
+# Project limits for uploaded documents.
 MAX_DOCUMENTS_PER_PROJECT = 15
 MAX_PAGES_PER_PROJECT = 100
 MAX_DOCUMENT_BYTES = 10 * 1024 * 1024
@@ -149,7 +149,7 @@ def get_user(email, user_id):
 
 
 def log_event(project_id, actor_id, action, target=None, detail=None):
-    """Appends to activity_log (FR22). IDs and small values only, never requirement text. Never breaks the caller."""
+    """Appends to activity_log. IDs and small values only, never requirement text. Never breaks the caller."""
     try:
         if any(isinstance(v, str) and len(v) > 100 for v in (detail or {}).values()):
             raise ValueError("activity_log detail holds IDs only, not text")
@@ -163,7 +163,7 @@ def log_event(project_id, actor_id, action, target=None, detail=None):
 
 
 def record_error(type_, severity, message, project_id=None, ref=None):
-    """Appends to errors (FR25d) for the admin Errors page. Kinds, class names and IDs only: never requirement or
+    """Appends to errors for the admin Errors page. Kinds, class names and IDs only: never requirement or
     document text, so never an exception's message. Never breaks the caller."""
     try:
         run("INSERT INTO errors(id, type, severity, message, project_id, ref, created_at) VALUES (%s,%s,%s,%s,%s,%s,%s)",
@@ -231,14 +231,14 @@ def _member_change(pid, user_id, sql, args):
 
 
 def set_member_role(pid, user_id, role):
-    """FR24c: None (not a member), LAST_OWNER (would leave no owner) or True. Applies on the member's next request."""
+    """None (not a member), LAST_OWNER (would leave no owner) or True. Applies on the member's next request."""
     return _member_change(pid, user_id,
                           "UPDATE project_members SET role=%(role)s WHERE project_id=%(pid)s AND user_id=%(uid)s",
                           {"role": role})
 
 
 def remove_member(pid, user_id):
-    """FR24c, Remove or Leave: None (not a member), LAST_OWNER (would leave no owner) or True. Access stops on the
+    """Remove or Leave: None (not a member), LAST_OWNER (would leave no owner) or True. Access stops on the
     person's next request; their past work in the project stays."""
     return _member_change(pid, user_id,
                           "DELETE FROM project_members WHERE project_id=%(pid)s AND user_id=%(uid)s", {})
@@ -506,7 +506,7 @@ def update_item(pid, iid, name, description, by=None):
 
 def _job(r):
     if r:
-        if r["status"] == "queued":  # place in the line of jobs waiting for a free slot (NFR9a)
+        if r["status"] == "queued":  # place in the line of jobs waiting for a free slot
             r["queue_position"] = one(
                 "SELECT count(*) AS n FROM jobs WHERE status='queued' AND created_at <= %s", r["created_at"]
             )["n"]
@@ -574,7 +574,7 @@ def update_job(jid, **fields):
             record_error("job", "error", job["kind"].replace("_", " ") + " job failed", job["project_id"], jid)
 
 
-# A diagram is out of date (FR17c) once a requirement it draws was edited (out_of_date_at), until a fresh generation of
+# A diagram is out of date once a requirement it draws was edited (out_of_date_at), until a fresh generation of
 # its type is made after that edit. An edited version of it (parent_id) inherits the mark: see create_diagram.
 OUT_OF_DATE_SQL = ("(d.out_of_date_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM diagrams n WHERE n.project_id = d.project_id "
                    "AND n.type = d.type AND n.parent_id IS NULL AND n.created_at > d.out_of_date_at))")
@@ -715,14 +715,14 @@ def get_statement(pid, sid):
     return next((s for s in get_statements(pid) if s["id"] == sid), None)
 
 
-# --- Raj: edit conflict check (FR24f) ------------------------------------------------------------------------------
+# --- Raj: edit conflict check ------------------------------------------------------------------------------
 CONFLICT = "conflict"  # someone saved since the revision an edit was based on; nothing was changed
 
 
 def update_statement(pid, sid, text=None, label=None, by=None, base_revision=None):
     """text/label None keeps the current value. Every save counts the revision up; by = the editing user's id.
 
-    With base_revision (FR24f) the save only happens if the stored revision is still that one; otherwise nothing
+    With base_revision the save only happens if the stored revision is still that one; otherwise nothing
     changes and CONFLICT is returned. The check and the write are one UPDATE ... WHERE revision = base, so of two
     saves based on the same revision exactly one wins, even at the same moment (a read-then-write could let both
     through). None means there is no such requirement."""

@@ -49,7 +49,7 @@ export function seedDiagram() {
   save()
 }
 
-/** An open invitation to pr_1 addressed to the signed-in user (FR24a). */
+/** An open invitation to pr_1 addressed to the signed-in user. */
 export function seedInvitation(over: Partial<InvitationRow> = {}) {
   const now = Date.now()
   const row: InvitationRow = {

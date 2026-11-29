@@ -33,7 +33,7 @@ export type DiagramRow = Diagram & {
   /** A package diagram (from the Design step): its PlantUML source and the statements its section cites, as the API stores. */
   source?: string
   statement_ids?: string[]
-  /** FR17c: when a requirement this diagram draws was edited (the API's out_of_date_at). Mock simplification: any text edit or delete marks every diagram of the project, and an edited version does not inherit it. */
+  /** When a requirement this diagram draws was edited (the API's out_of_date_at). Mock simplification: any text edit or delete marks every diagram of the project, and an edited version does not inherit it. */
   out_of_date_at?: string
   /** #38: the look chosen by the user; undefined = inherit from parent_id, else the default */
   style?: DiagramStyle
@@ -62,7 +62,7 @@ export const emptyTests = (): TestsState => ({
 /** System design sections (Feature 4) per project and kind; shapes live in ./design.ts. */
 export type DesignState = Record<string, Record<string, unknown>>
 
-/** Members page (FR24c). The mock signs in one person at a time, so other members are only listed, never act. */
+/** Members page. The mock signs in one person at a time, so other members are only listed, never act. */
 export type MemberRow = { email: string; role: 'owner' | 'editor' | 'viewer'; joined_at: string }
 
 export function membersOf(pid: string): MemberRow[] {
@@ -83,7 +83,7 @@ export type MockDb = {
   jobs: JobRow[]
   diagrams: DiagramRow[]
   nextStatement: Record<string, number>
-  /** Raj, edit conflict (FR24f): who saved a requirement's current revision, and when (by statement id). */
+  /** Raj, edit conflict: who saved a requirement's current revision, and when (by statement id). */
   lastSaved?: Record<string, { by: string; at: string }>
   /** Members page: missing means just the creator, as owner. */
   members?: Record<string, MemberRow[]>
@@ -192,7 +192,7 @@ export function advance(job: JobRow, opts: { fast?: boolean } = {}): JobRow {
 function applyExtraction(job: JobRow) {
   const pid = job.project_id
   const start = db.nextStatement[pid] ?? 1
-  // IDs are never reused (FR4g), so numbering continues from the last statement ever issued.
+  // IDs are never reused, so numbering continues from the last statement ever issued.
   const statements = splitStatements(job.payload ?? '').map((s, i) => ({
     ...s,
     id: uid('st'),
@@ -203,7 +203,7 @@ function applyExtraction(job: JobRow) {
   db.statements[pid] = [...(db.statements[pid] ?? []), ...statements]
   db.flags[pid] = [...(db.flags[pid] ?? []), ...detectFlags(statements, db.statements[pid], uid)]
 
-  // FR1b: the uploaded document this extraction came from is now processed.
+  // The uploaded document this extraction came from is now processed.
   for (const doc of db.documents?.[pid] ?? []) {
     if (doc.job_id === job.id) doc.status = 'processed'
   }
@@ -241,7 +241,7 @@ function extractBuildingBlocks(pid: string) {
   p.extracted_nodes = ['actors', 'dataflows', 'entities', 'interactions', 'processes', 'relationships']
 }
 
-/** FR17c: a requirement was edited or deleted, so the project's diagrams no longer match it. */
+/** A requirement was edited or deleted, so the project's diagrams no longer match it. */
 export function markOutOfDate(pid: string) {
   const at = new Date().toISOString()
   for (const d of db.diagrams) if (d.project_id === pid) d.out_of_date_at = at

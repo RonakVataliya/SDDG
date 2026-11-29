@@ -33,10 +33,10 @@ mine = {'Authorization': f'Bearer mock-token:{OWNER}'}
 theirs = {'Authorization': f'Bearer mock-token:{STRANGER}'}
 viewers = {'Authorization': f'Bearer mock-token:{VIEWER}'}
 VIEWER_MAY = {('post', '/api/v1/diagrams/{diagram_id}/preview'),  # a style preview saves nothing
-              ('post', '/api/v1/projects/{project_id}/comments')}  # any member, a Viewer too, can comment (FR32)
+              ('post', '/api/v1/projects/{project_id}/comments')}  # any member, a Viewer too, can comment
 # Belong to one user, not to the project's roles: someone else's invitation or notification is simply not found.
 NOT_THE_VIEWERS = {('post', '/api/v1/invitations/{invitation_id}/accept'), ('post', '/api/v1/notifications/{notification_id}/read')}
-OWNER_READS = {('get', '/api/v1/projects/{project_id}/activity')}  # the activity log is for Owners only (FR22)
+OWNER_READS = {('get', '/api/v1/projects/{project_id}/activity')}  # the activity log is for Owners only
 
 
 def sql(query, *args):
@@ -145,7 +145,7 @@ def check(client):
     # (34 + 3 style + 15 Tests + 4 documents + 4 Stories + 4 Design
     #  + 3 Members + 8 invitations/notifications/traceability + 1 Activity + 4 Comments)
 
-    # 1b. A Viewer can read every route but every change is refused with 403, not 404 (FR24e).
+    # 1b. A Viewer can read every route but every change is refused with 403, not 404.
     sql('INSERT INTO project_members(project_id, user_id, role) VALUES (%s, %s, %s)', pid, VIEWER_ID, 'viewer')
     refused = 0
     for path, methods in app.openapi()['paths'].items():

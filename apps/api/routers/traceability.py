@@ -1,5 +1,5 @@
-"""Traceability (FR17d, FR17e): the drift warning on a manually edited diagram and the naming-consistency check.
-FR17a (an element's source requirements) and FR17b (unrepresented requirements) need no new route: the diagram and
+"""Traceability: the drift warning on a manually edited diagram and the naming-consistency check.
+An element's source requirements and unrepresented requirements need no new route: the diagram and
 GET /projects/{id}/coverage already carry them."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -36,7 +36,7 @@ def diagram_shape(d):
 
 @router.get("/diagrams/{diagram_id}/drift")
 def get_drift(diagram_id: str, user: User = Depends(get_current_user)):
-    """FR17d. Compares this version with the diagram as it was first generated: an element a requirement mandates that
+    """Compares this version with the diagram as it was first generated: an element a requirement mandates that
     was removed, or a relationship no requirement supports that was added. A version that was generated (not edited)
     has none. Nothing is stored: the warning clears when the edit is reverted, the diagram is generated again or the
     requirement is changed to match."""
@@ -57,7 +57,7 @@ def get_drift(diagram_id: str, user: User = Depends(get_current_user)):
 
 @router.get("/projects/{project_id}/traceability/naming")
 def get_naming(project_id: str, user: User = Depends(get_current_user)):
-    """FR17e. Model items that the latest version of each diagram names differently (matched by model item ID, so two
+    """Model items that the latest version of each diagram names differently (matched by model item ID, so two
     different items that share a name are not flagged), with the name the project's own item has."""
     require_role(project_id, user, "viewer")
     issues = traceability.naming_issues(latest_diagrams(project_id))
@@ -69,7 +69,7 @@ def get_naming(project_id: str, user: User = Depends(get_current_user)):
 
 @router.post("/projects/{project_id}/traceability/naming/apply")
 def apply_naming(project_id: str, body: NamingApply, user: User = Depends(get_current_user)):
-    """FR17e 'Apply this name to all diagrams': makes a new version of every diagram whose latest version names this
+    """'Apply this name to all diagrams': makes a new version of every diagram whose latest version names this
     model item differently (the old versions stay) and gives the project's own item the name.
 
     This writes to every diagram of the project, so it needs Editor: a Viewer is refused (403) and someone who is

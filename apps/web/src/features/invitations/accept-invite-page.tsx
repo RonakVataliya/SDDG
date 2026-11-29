@@ -8,7 +8,7 @@ import { PageLoading } from '@/components/ui/spinner'
 import { withArticle } from '@/lib/people'
 import { toast } from '@/lib/toast'
 
-/** /invite?token=… — the "Copy link" fallback, used when the invitee never sees the bell (FR24a). */
+/** /invite?token=… — the "Copy link" fallback, used when the invitee never sees the bell. */
 export function AcceptInvitePage() {
   const [params] = useSearchParams()
   const token = params.get('token') ?? ''

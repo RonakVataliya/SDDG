@@ -1,6 +1,6 @@
-"""Requirement-edit hook (FR17c). Routers call on_requirement_edited after they change a requirement.
+"""Requirement-edit hook. Routers call on_requirement_edited after they change a requirement.
 
-Only diagrams are marked here. The drift warning on a manually edited diagram (FR17d) is worked out live on every
+Only diagrams are marked here. The drift warning on a manually edited diagram is worked out live on every
 read, so it does not call this."""
 from core import db
 

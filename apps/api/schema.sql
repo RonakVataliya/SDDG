@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS flags (
   seq bigint GENERATED ALWAYS AS IDENTITY);
 ALTER TABLE flags ENABLE ROW LEVEL SECURITY;
 
--- Project documents (FR1b, FR1c, FR2). Stored in Supabase Storage, tracked here.
+-- Project documents. Stored in Supabase Storage, tracked here.
 CREATE TABLE IF NOT EXISTS documents (
   id text PRIMARY KEY,
   project_id text NOT NULL REFERENCES projects ON DELETE CASCADE,
@@ -112,7 +112,7 @@ CREATE INDEX IF NOT EXISTS jobs_document_idx ON jobs (document_id);
 -- Diagram look chosen by the user (#38): JSON, see core/styling.py. NULL = inherit from parent_id, else default.
 ALTER TABLE diagrams ADD COLUMN IF NOT EXISTS style text;
 
--- Stream 5: PM reporting and client management (FR3b, FR3e, FR20, FR21, FR32).
+-- Stream 5: PM reporting and client management.
 -- The client is stored on the project (no client directory). archived_at marks an archived project: the web app
 -- shows it read-only and Home lists it under Archived; the API does not block writes to it.
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS client_name text;     -- encrypted; Home groups projects by it
@@ -247,7 +247,7 @@ ALTER TABLE activity_log ENABLE ROW LEVEL SECURITY;
 -- Raj: roles, revisions and comments (Sprint 3 shared contracts). Same statements as migrations/0009.
 -- ---------------------------------------------------------------------------------------------------------------
 
--- Roles (shared contract, FR24): every project member has exactly one role, read from here on every request.
+-- Roles (shared contract): every project member has exactly one role, read from here on every request.
 -- viewer < editor < owner. Existing members (each project's creator) become owners. Safe to run twice.
 ALTER TABLE project_members ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'owner';
 ALTER TABLE project_members DROP CONSTRAINT IF EXISTS project_members_role_check;
@@ -263,7 +263,7 @@ ALTER TABLE project_members ALTER COLUMN joined_at SET DEFAULT now();
 -- console (Nitin, 0015-0019); is_admin is added here too, with IF NOT EXISTS, so roles work whichever runs first.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
 
--- Revisions (shared contract, FR24f edit conflict check): every save of a requirement, item or diagram version
+-- Revisions (shared contract, edit conflict check): every save of a requirement, item or diagram version
 -- counts up its revision, starting at 1. A save sends the revision it was based on; a newer stored one means someone
 -- else saved in between (409). revised_by / revised_at say who saved the current revision and when (user id only,
 -- never content). A diagram edit is a new row, so its revision is its parent's plus one. Safe to run twice.
@@ -276,7 +276,7 @@ ALTER TABLE items ADD COLUMN IF NOT EXISTS revised_at timestamptz;
 ALTER TABLE diagrams ADD COLUMN IF NOT EXISTS revision int NOT NULL DEFAULT 1;
 ALTER TABLE diagrams ADD COLUMN IF NOT EXISTS revised_by text;
 
--- Comments and issue reports (shared contract, FR32, FR27a-c). Any member, even a Viewer, can comment on a
+-- Comments and issue reports (shared contract). Any member, even a Viewer, can comment on a
 -- requirement or a diagram version; is_issue_report turns a comment into a feedback report that Owners (their
 -- projects) and admins (all projects) see on the Feedback page. 'project' is for reports about the project as a
 -- whole, e.g. its export. body is encrypted (core/db.py SECRET); author_id and resolved_by are user ids.
@@ -310,7 +310,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS notifications_user_idx ON notifications (user_id, seq DESC);
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
--- 0011 invitations (FR24a): invite someone to a project by email; the invitee accepts in the app (the bell), or
+-- 0011 invitations: invite someone to a project by email; the invitee accepts in the app (the bell), or
 -- through the invitation's link. There is no email service. Idempotent.
 --
 -- Two shared-contract columns are repeated here with IF NOT EXISTS so this file works whether or not the roles

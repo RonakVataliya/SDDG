@@ -4,7 +4,7 @@ import { getDb, markOutOfDate, save } from '@/mocks/db'
 import { renderApp } from '@/test/render'
 import { seedDiagram } from '@/test/seed'
 
-describe('FR17c out-of-date diagrams', () => {
+describe('Out-of-date diagrams', () => {
   it('shows the badge and the prompt after a requirement changed, and Later hides only the prompt', async () => {
     seedDiagram()
     markOutOfDate('pr_1')

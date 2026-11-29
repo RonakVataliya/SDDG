@@ -4,14 +4,14 @@ import { getDb } from '@/mocks/db'
 import { renderApp } from '@/test/render'
 import { seedDiagram, seedProject } from '@/test/seed'
 
-describe('NFR4a login required', () => {
+describe('Login required', () => {
   it('redirects a signed-out visitor to login', async () => {
     renderApp('/projects', { signedIn: false })
     expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   })
 })
 
-describe('X14 sign-up password rules', () => {
+describe('Sign-up password rules', () => {
   it('blocks a weak password and a mismatched confirmation, then accepts a strong one', async () => {
     const user = userEvent.setup()
     const { router } = renderApp('/signup', { signedIn: false })
@@ -35,7 +35,7 @@ describe('X14 sign-up password rules', () => {
   })
 })
 
-describe('FR3c / FR3a projects', () => {
+describe('Projects', () => {
   it('shows the empty state, then creates a project and opens it', async () => {
     const user = userEvent.setup()
     const { router } = renderApp('/projects')
@@ -77,7 +77,7 @@ describe('FR3c / FR3a projects', () => {
   })
 })
 
-describe('NFR5d AI consent before first submission', () => {
+describe('AI consent before first submission', () => {
   it('sends nothing until the user agrees', async () => {
     seedProject()
     const user = userEvent.setup()
@@ -215,7 +215,7 @@ describe('diagram edits by chat', () => {
   })
 })
 
-describe('FR1 and FR2 requirements input and document management', () => {
+describe('Requirements input and document management', () => {
   it('calculates page count accurately and rejects whitespace-only paste', async () => {
     seedProject({ consent: true })
     renderApp('/projects/pr_1/input')
@@ -253,7 +253,7 @@ describe('FR1 and FR2 requirements input and document management', () => {
     expect(await screen.findByText(/Some user stories did not match the 'As a … I want … so that …' pattern/)).toBeInTheDocument()
   })
 
-  it('validates file type and size restrictions on upload (FR2a, FR2b)', async () => {
+  it('validates file type and size restrictions on upload', async () => {
     seedProject({ consent: true })
     const user = userEvent.setup()
     renderApp('/projects/pr_1/input')
@@ -272,7 +272,7 @@ describe('FR1 and FR2 requirements input and document management', () => {
     expect(await screen.findByText(/maximum allowed size is 10 MB/)).toBeInTheDocument()
   })
 
-  it('uploads valid PDF document and allows deleting it with confirmation (FR1b, Doc Management)', async () => {
+  it('uploads valid PDF document and allows deleting it with confirmation (Doc Management)', async () => {
     seedProject({ consent: true })
 
     const user = userEvent.setup()
@@ -331,7 +331,7 @@ describe('FR1 and FR2 requirements input and document management', () => {
     const { unmount } = renderApp('/projects/pr_1/review')
 
     // The redesigned Review page lists every requirement directly (no accordion).
-    // Verify FR1 tag is displayed
+    // The label the input carried is shown on the row
     expect(await screen.findByText('FR1')).toBeInTheDocument()
 
     // Verify structured user story is displayed
@@ -485,7 +485,7 @@ describe('requirement flags (issue #34)', () => {
     seedProject({ flagged: true })
     const user = userEvent.setup()
     renderApp('/projects/pr_1/review')
-    await user.click(await screen.findByRole('button', { name: /1 open flags on R-002/ }))
+    await user.click(await screen.findByRole('button', { name: /1 open flag on R-002/ }))
     const drawer = await screen.findByRole('dialog')
     expect(within(drawer).getByText('quickly')).toBeInTheDocument() // trigger_text is highlighted
     await user.click(within(drawer).getByRole('button', { name: 'Apply fix' }))
@@ -511,7 +511,7 @@ describe('requirement flags (issue #34)', () => {
     const db = getDb()
     db.flags.pr_1.unshift({ ...db.flags.pr_1[0], id: 'fl_0', type: 'conflict', status: 'resolved', resolved_by: 'dev@sddg.test', resolved_at: new Date().toISOString() })
     renderApp('/projects/pr_1/review')
-    const pill = await screen.findByRole('button', { name: /1 open flags on R-002/ })
+    const pill = await screen.findByRole('button', { name: /1 open flag on R-002/ })
     await waitFor(() => expect(pill).toHaveTextContent('Ambiguous'))
     expect(pill).not.toHaveTextContent('Conflict')
   })

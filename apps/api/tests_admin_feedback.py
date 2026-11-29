@@ -1,4 +1,4 @@
-"""Admin Feedback page (FR27c): GET /admin/feedback lists the issue reports of every project, newest first, 25 per page,
+"""Admin Feedback page: GET /admin/feedback lists the issue reports of every project, newest first, 25 per page,
 optionally only open or resolved ones, and POST /admin/feedback/{report_id}/resolve closes one. Administrators only.
 A plain comment (not sent as an issue report) never shows and cannot be closed here. "On" is the requirement's ref, the
 diagram version or "Project export", never the requirement's text, and the activity log never holds a report's text.

@@ -1,5 +1,5 @@
 /**
- * MOCK ONLY. A crude stand-in for the AI stream's LangGraph pipeline (X10, FR4a–g) so the review screen has
+ * MOCK ONLY. A crude stand-in for the AI stream's LangGraph pipeline so the review screen has
  * realistic-looking data. It is deliberately simple; do not "improve" it, replace it with the real API.
  */
 import type { ExtractedItem, RequirementStatement } from '@/api/client'

@@ -1,4 +1,4 @@
-"""Admin console (FR23), System Administrators only. Every route checks users.is_admin on the server.
+"""Admin console, System Administrators only. Every route checks users.is_admin on the server.
 
   GET  /me                              who am I, and am I an administrator (the web shows the Admin console button)
   GET  /admin/users?q=&page=            25 users per page, search by email
@@ -82,7 +82,7 @@ def settings(_: User = Depends(require_admin)):
     return admin_db.settings()
 
 
-# --- Raj: Feedback page (FR27c) ------------------------------------------------------------------------------------
+# --- Raj: Feedback page ------------------------------------------------------------------------------------
 # Issue reports only: what a member ticked "Send as an issue report" for. "On" is the requirement's ref, the diagram
 # version or "Project export"; never the requirement's text.
 def feedback_view(r, label):

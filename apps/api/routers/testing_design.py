@@ -86,7 +86,7 @@ class Context:
 
 
 def consent_required(user):
-    """X8: nothing goes to the AI provider without the user's current consent (same check as /inputs)."""
+    """Nothing goes to the AI provider without the user's current consent (same check as /inputs)."""
     consent = db.consent(user.id)
     if not consent or consent["policy_version"] != POLICY_VERSION:
         return JSONResponse(status_code=403, content={"detail": "Agree to AI processing before generating tests.",

@@ -72,7 +72,7 @@ def prepare(spec: ActivitySpec) -> PreparedActivity:
                 blocks += [Block(K.ACTION, action=a) for a in branches[0].actions]
             elif branches:
                 blocks.append(Block(K.PARALLEL, branches=branches))
-        elif step.kind == K.LOOP:
+        else:  # K.LOOP, the last of the four step kinds
             actions = kept(a for b in step.branches for a in b.actions)
             if actions:
                 condition = next(((b.condition or "").strip() for b in step.branches if b.condition), "")
@@ -152,7 +152,7 @@ def to_graph(d: PreparedActivity) -> Tuple[List[Node], List[Edge]]:
             join = add("join")
             link(outs, join)
             tails = [(join, "")]
-        elif block.kind == K.LOOP:
+        else:  # K.LOOP
             check = add("decision", block.question or "repeat?")
             link(tails, check)
             body_tails = chain([(check, block.branches[0].condition or "yes")], block.branches[0].actions)

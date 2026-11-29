@@ -171,7 +171,7 @@ export function StylePanel({ diagramId, diagramType, onPreviewChange }: StylePan
             className="h-10 w-full rounded-md border border-rule-strong bg-surface px-3 text-sm text-ink"
             value={
               STYLE_PRESETS.some((preset) => preset.id === draft.preset)
-                ? draft.preset ?? 'default'
+                ? draft.preset!
                 : 'custom'
             }
             onChange={(event) => {

@@ -61,21 +61,26 @@ export function DesignTab({ projectId }: { projectId: string }) {
       return next
     })
 
+  // A failed start is shown from the mutation's error ("Couldn't start"), so the rejection itself is not needed
   const generate = (ids = chosen.map((r) => r.statement_id)) =>
-    consent.run(async () => {
-      const started = await start.mutateAsync(ids)
-      setStartedJobId(started.id)
-      setFocusedId(ids[0])
-    })
+    consent
+      .run(async () => {
+        const started = await start.mutateAsync(ids)
+        setStartedJobId(started.id)
+        setFocusedId(ids[0])
+      })
+      .catch(() => undefined)
 
   const keptByRef = list.filter((r) => r.kept_count > 0)
   const keptTotal = keptByRef.reduce((n, r) => n + r.kept_count, 0)
   const discarded = list.reduce((n, r) => n + r.draft_count - r.kept_count, 0)
   const startSteps = () =>
-    consent.run(async () => {
-      const started = await writeSteps.mutateAsync(undefined)
-      setStartedJobId(started.id)
-    })
+    consent
+      .run(async () => {
+        const started = await writeSteps.mutateAsync(undefined)
+        setStartedJobId(started.id)
+      })
+      .catch(() => undefined)
 
   return (
     <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]">

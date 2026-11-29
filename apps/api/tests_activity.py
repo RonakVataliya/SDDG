@@ -1,4 +1,4 @@
-"""Admin columns on users and the activity log (FR22, FR23): last_seen_at, is_admin, deactivated_at, log_event().
+"""Admin columns on users and the activity log: last_seen_at, is_admin, deactivated_at, log_event().
 
 Runs against the Postgres in DATABASE_URL, no AI calls. Throwaway user and project, deleted at the end.
 Run: python tests_activity.py

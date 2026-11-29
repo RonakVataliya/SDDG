@@ -1,5 +1,5 @@
 -- 0004 LLM usage (plan 1.3): the provider chosen for a job, the model behind each item and diagram, and one row
--- per LLM call (metadata only, never content) for NFR1 statistics, the admin page and the eval.
+-- per LLM call (metadata only, never content) for generation-time statistics, the admin page and the eval.
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS provider text;
 ALTER TABLE items ADD COLUMN IF NOT EXISTS model_used text;
 ALTER TABLE diagrams ADD COLUMN IF NOT EXISTS model_used text;

@@ -34,7 +34,7 @@ export function ReviewPage() {
   const [onlyFlagged, setOnlyFlagged] = useState(false)
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
-  const [savedId, setSavedId] = useState<string | null>(null) // FR24f: the row just saved shows its new revision
+  const [savedId, setSavedId] = useState<string | null>(null) // The row just saved shows its new revision
   const [adding, setAdding] = useState(false)
   const [drawer, setDrawer] = useState<{ open: boolean; focus?: string | null }>({ open: false })
   const stories = useStories(project.id).data?.stories ?? [] // 3.4: each requirement links to its stories
@@ -59,6 +59,18 @@ export function ReviewPage() {
   }, [flags.data])
 
   if (statements.isPending) return <PageLoading label="Loading requirements" />
+  // Without the list, an empty page would read as "no requirements" and offer to confirm none
+  if (statements.isError)
+    return (
+      <div className="p-7">
+        <Notice tone="error" title="Couldn't load the requirements">
+          {errorMessage(statements.error)}{' '}
+          <Button variant="secondary" size="sm" onClick={() => void statements.refetch()}>
+            Try again
+          </Button>
+        </Notice>
+      </div>
+    )
   if (project.statement_count === 0 && !statements.data?.length) {
     return (
       <div className="p-7">
@@ -72,7 +84,7 @@ export function ReviewPage() {
     )
   }
 
-  const all = statements.data ?? []
+  const all = statements.data // loaded: the pending and error states returned above
   const flaggedCount = (summary.data ?? []).filter((s) => s.open > 0).length
   const q = query.trim().toLowerCase()
   const shown = all.filter((s) => (!onlyFlagged || (summaryById.get(s.id)?.open ?? 0) > 0) && (!q || `${s.ref} ${s.text}`.toLowerCase().includes(q)))
@@ -195,7 +207,7 @@ function Row({
           rev {s.revision ?? 1} · Saved
         </span>
       )}
-      {/* FR1/FR2: the requirement's own ID from the input (FR-001, NFR-2, …) */}
+      {/* The requirement's own ID from the input (FR-001, NFR-2, …) */}
       {s.source_label && (
         <Badge tone="neutral" className="mt-0.5 h-fit shrink-0 font-mono text-[11px]">
           {s.source_label}
@@ -205,7 +217,7 @@ function Row({
         <p className="text-[13.5px] leading-[22px]">
           <Highlighted text={s.text} trigger={flag?.trigger_text} type={flag?.type} />
         </p>
-        {/* FR1: structured user story (As a <role>, I want <goal>, so that <reason>) */}
+        {/* Structured user story (As a <role>, I want <goal>, so that <reason>) */}
         {Boolean(s.metadata?.structured && s.metadata.role) && (
           <p className="mt-0.5 text-xs text-slate">
             Role: <strong className="font-medium text-ink">{String(s.metadata?.role)}</strong> · Goal:{' '}
@@ -273,7 +285,7 @@ function EditRow({ projectId, statement: s, onDone }: { projectId: string; state
   const update = useUpdateStatement(projectId)
   const empty = !text.trim()
   const changed = text.trim() !== s.text || (label !== null && label !== s.label)
-  // FR24f: the revision and text this edit started from. The save sends the revision; if someone saved since, the API
+  // The revision and text this edit started from. The save sends the revision; if someone saved since, the API
   // refuses it (409) and the dialog shows their version next to this change.
   const [opened] = useState({ revision: s.revision ?? 1, text: s.text })
   const [conflict, setConflict] = useState<StatementConflict | null>(null)

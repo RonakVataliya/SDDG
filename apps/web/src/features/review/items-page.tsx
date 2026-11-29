@@ -228,8 +228,7 @@ function TraceGrid({ selected, children }: { selected: string | null; children: 
   const [start, setStart] = useState<[number, number] | null>(null)
 
   useLayoutEffect(() => {
-    const root = ref.current
-    if (!root) return
+    const root = ref.current! // the grid div below is always rendered, so the ref is set before layout effects run
     const measure = () => {
       const c = root.getBoundingClientRect()
       const src = root.querySelector('[data-src]')

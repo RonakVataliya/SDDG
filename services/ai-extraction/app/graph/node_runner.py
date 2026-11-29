@@ -10,7 +10,7 @@
 3. Validate and repair. Relations that point at unknown ids, and source refs that name no requirement, are
    collected; if any relation is invalid, ONE repair call quotes the errors and asks again. What is still invalid
    after that is dropped (logged as a count, never content). An element left with no source requirement is
-   kept: the backend shows it as an assumption (DR2).
+   kept: the backend shows it as an assumption.
 """
 from __future__ import annotations
 

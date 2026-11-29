@@ -2,7 +2,7 @@ import { ServerIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { serverStatus, useServerWaking } from '@/lib/server-status'
 
-/** FR30c. Shown only while requests fail because the free-tier API is asleep (502/503/504 or no answer). */
+/** Shown only while requests fail because the free-tier API is asleep (502/503/504 or no answer). */
 export function ServerWakingBanner() {
   const waking = useServerWaking()
   const [seconds, setSeconds] = useState(0)

@@ -1,4 +1,4 @@
-/** Raj: project roles in the UI (FR24e). A Viewer sees a notice and the change buttons are disabled; the API refuses with 403 too. */
+/** Raj: project roles in the UI. A Viewer sees a notice and the change buttons are disabled; the API refuses with 403 too. */
 import { screen } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'

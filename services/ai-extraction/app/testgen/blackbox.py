@@ -86,9 +86,8 @@ def boundaries(c):
             values += [lo - s, lo, lo + s]
         if hi is not None:
             values += [hi - s, hi, hi + s]
-    else:
-        if lo is not None:
-            values += [lo - 1, lo] if lo > 0 else [lo]
+    else:  # a count: _limits gives it a lower limit of 0 when none is stated, so lo is always set
+        values += [lo - 1, lo] if lo > 0 else [lo]
         if hi is not None:
             values += [hi, hi + 1]
     unique = sorted({round(v, 6) for v in values})
@@ -146,7 +145,9 @@ def build_drafts(conditions, flows=(), targets=(), criteria=()):
                     "covers": [f"EC:{c['name']}:{'low' if below else 'high'}", f"BVA:{c['name']}:{fmt(v)}"],
                 })
 
-    for c in sets:
+    for c in conditions:  # every set, including one that lists only invalid values
+        if c["kind"] != "set":
+            continue
         for bad in c.get("invalid_values") or []:
             drafts.append({
                 "title": f"{c['name']} = {bad} (not in the set) → rejected", "technique": "EC", "kind": "negative",

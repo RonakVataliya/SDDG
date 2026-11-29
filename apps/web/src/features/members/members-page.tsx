@@ -1,5 +1,5 @@
-/** Members page (FR24c): who is in the project, what each role can do, and, for an Owner, changing roles and
- * removing people. Anyone can leave. An Owner also invites people and manages pending invitations (FR24a, Triambika's
+/** Members page: who is in the project, what each role can do, and, for an Owner, changing roles and
+ * removing people. Anyone can leave. An Owner also invites people and manages pending invitations (Triambika's
  * InviteDialog and PendingInvitations). The server enforces every rule here; the UI only hides what would be refused. */
 import { useState } from 'react'
 import { useNavigate } from 'react-router'

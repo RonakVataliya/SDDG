@@ -13,7 +13,7 @@ const TYPES = { api: 'API crash', job: 'Failed job', ai: 'AI error', rate_limit:
 const SEVERITIES = { error: { label: 'Error', tone: 'danger' }, warning: { label: 'Warning', tone: 'amber' } } as const
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
-/** FR25d: what went wrong recently. The server records kinds and IDs only, never document or requirement text. */
+/** What went wrong recently. The server records kinds and IDs only, never document or requirement text. */
 export function ErrorsPage() {
   const [type, setType] = useState<AdminErrorType | ''>('')
   const [severity, setSeverity] = useState<AdminErrorSeverity | ''>('')

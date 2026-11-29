@@ -44,7 +44,6 @@ export function InputPage() {
   const [activeTab, setActiveTab] = useState<'paste' | 'upload'>('paste')
   const [text, setText] = useState('')
   const [consentOpen, setConsentOpen] = useState(false)
-  const [renewal, setRenewal] = useState(false)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -52,6 +51,9 @@ export function InputPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const consent = useConsent()
+  // "Terms changed" wording only for someone who agreed to an older AI section. Until the answer is in
+  // (the server refused an upload first), assume renewal; the wording corrects itself once it loads.
+  const renewal = consent.data ? !!consent.data.policy_version : true
   const submit = useSubmitInput(project.id)
   const documentsQuery = useDocuments(project.id)
   const uploadDoc = useUploadDocument(project.id)
@@ -87,27 +89,27 @@ export function InputPage() {
 
   const overLimit = text.length > MAX_CHARS
   const pages = pastedPageCount(text)
-  // FR3: uploaded documents use up part of the project's 100 pages.
+  // Uploaded documents use up part of the project's 100 pages.
   const remainingProjectPages = Math.max(0, MAX_PROJECT_PAGES - totalDocumentPages)
   const overProject = pages > remainingProjectPages
   const formatWarning = checkFormatWarnings(text)
 
   async function send() {
     setWatchedJobId(null)
-    await submit.mutateAsync(text).catch((e: unknown) => {
-      // The server is the real gate (X8): if it says consent is missing or outdated, ask again, then retry.
+    const started = await submit.mutateAsync(text).catch((e: unknown) => {
+      // The server is the real gate: if it says consent is missing or outdated, ask again, then retry.
       if (e instanceof ApiError && e.code === 'consent_required') {
-        setRenewal(true)
         setConsentOpen(true)
         void consent.refetch()
       }
       return null
     })
+    // Watch the new job straight away: a quick extraction can finish before the project summary shows it running
+    if (started) setWatchedJobId(started.id)
   }
 
   function onExtract() {
     if (!consent.data?.consented) {
-      setRenewal(!!consent.data?.policy_version) // agreed before, but to an older AI section
       setConsentOpen(true)
       return
     }
@@ -128,7 +130,6 @@ export function InputPage() {
     } catch (e: unknown) {
       if (e instanceof ApiError && e.code === 'consent_required') {
         setPendingFile(file)
-        setRenewal(true)
         setConsentOpen(true)
         void consent.refetch()
       } else {
@@ -147,7 +148,6 @@ export function InputPage() {
     }
     if (consent.data && !consent.data.consented) {
       setPendingFile(file)
-      setRenewal(!!consent.data.policy_version)
       setConsentOpen(true)
       return
     }
@@ -165,8 +165,8 @@ export function InputPage() {
   }
 
   async function handleDeleteConfirm() {
-    if (!deletingDoc) return
-    const id = deletingDoc.id
+    // The button that calls this is only on screen while a document is chosen for deletion
+    const id = deletingDoc!.id
     setDeletingDoc(null)
     await deleteDoc.mutateAsync(id).catch(() => null)
   }
@@ -220,7 +220,7 @@ export function InputPage() {
           </Notice>
         )}
 
-        {/* FR3: project document and page capacity */}
+        {/* Project document and page capacity */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-surface px-4 py-2.5 text-[12px] text-slate">
           <span>
             Project documents: <strong className="font-semibold text-ink">{documents.length}</strong> of {MAX_DOCUMENTS_PER_PROJECT} max
@@ -515,7 +515,6 @@ function checkFormatWarnings(text: string): { warning: string | null } {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
-  if (lines.length === 0) return { warning: null }
 
   // Same patterns as FR_NFR_RE / USER_STORY_RE in apps/api/core/input_processing.py.
   const frNfr = /^(?:FR|NFR)[-_\s]*\d+/i

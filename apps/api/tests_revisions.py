@@ -1,4 +1,4 @@
-"""Revisions (base of the FR24f edit conflict check): every save of a requirement or item counts its revision up and
+"""Revisions (base of the edit conflict check): every save of a requirement or item counts its revision up and
 records who saved it; a diagram version's revision is its parent's plus one. The API returns the revision with each
 requirement, item and diagram.
 

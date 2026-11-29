@@ -10,7 +10,7 @@ import { ago } from './time'
 
 const STATUSES = { open: 'Open', resolved: 'Resolved' } as const
 
-/** FR27c (Raj): the issue reports members sent from any project. Only what they ticked "Send as an issue report" for,
+/** The issue reports members sent from any project. Only what they ticked "Send as an issue report" for,
  * and "On" names the requirement by its ref only, never its text. */
 export function FeedbackPage() {
   const [status, setStatus] = useState<keyof typeof STATUSES | ''>('open')

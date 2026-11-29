@@ -329,7 +329,7 @@ def start_draft(project_id: str, kind: str, bg: BackgroundTasks, user: User = De
     project = require_project(project_id, user, need="edit")
     if kind not in KINDS:
         raise HTTPException(404, NOT_FOUND)
-    consent = db.consent(user.id)  # X8: nothing goes to the AI provider without the user's current consent
+    consent = db.consent(user.id)  # Nothing goes to the AI provider without the user's current consent
     if not consent or consent["policy_version"] != POLICY_VERSION:
         return JSONResponse(status_code=403, content={"detail": "Agree to AI processing before drafting with AI.",
                                                       "code": "consent_required"})
