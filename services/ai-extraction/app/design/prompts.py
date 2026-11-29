@@ -91,3 +91,66 @@ def format_model(model) -> str:
             ("Relations", "; ".join(f"{r.source} - {r.target}" for r in model.relations)),
             ("Use cases", ", ".join(model.use_cases)), ("Actors", ", ".join(model.actors))]
     return "\n".join(f"{label}: {value or 'none extracted'}" for label, value in rows)
+
+
+OBJECT_DESIGN_SYSTEM_PROMPT = """You are a software architect doing object design and deployment (Bruegge & Dutoit,
+object design and mapping subsystems to hardware). You get the confirmed subsystem decomposition of a system: its
+architectural style, its layers and its subsystems with their services. Propose:
+
+1. nodes: where the subsystems run (a UML deployment diagram).
+   - id: a short lowercase slug, unique (e.g. app-server).
+   - name: what the node is (e.g. "User's web browser", "Application server", "Database server").
+   - kind: "device" for a piece of hardware (PC, phone, server machine, sensor) or "execution_environment" for a
+     software runtime that hosts components (web browser, application server, DBMS, container).
+   - subsystem_ids: the ids of the subsystems that run there, only ids from the input. Place EVERY subsystem on at
+     least one node. Follow the style: client/server and three-tier put the user interface layer on the client, the
+     application logic on a server and storage on a database server; peer-to-peer gives each peer the same subsystems.
+   Use 2 to 5 nodes; do not invent nodes the requirements give no reason for.
+2. links: the communication paths between nodes. source and target are node ids; label is the protocol or
+   connection (e.g. HTTPS, JDBC, REST over HTTPS, MQTT). Link only nodes whose subsystems call each other.
+3. reuse: for subsystems where it clearly helps, one reuse note each:
+   - subsystem_id: an id from the input.
+   - component: an off-the-shelf component, framework or library that provides part of it (e.g. "PostgreSQL",
+     "Stripe payments API", "Spring Security"); empty if none fits.
+   - pattern: one design pattern that fits it, with a few words on why (e.g. "Facade: one entry point to booking",
+     "Adapter: wraps the payment provider", "Observer: notifies users of changes", "Strategy: interchangeable
+     pricing rules", "Abstract Factory", "Bridge", "Proxy", "Command", "Composite"); empty if none fits.
+   - mechanism: "delegation" when the subsystem uses the component through an object it holds, "inheritance" when
+     it extends the component's classes, or "" when there is no component.
+   Leave out subsystems that need no note. Never more than one note per subsystem.
+
+Example input:
+Architectural style: Three-tier (closed architecture)
+Subsystems:
+- web-ui "Web interface" (layer 1): the screens patients and receptionists use. Services: Appointment screens,
+  Payment screens. Calls: booking, billing
+- booking "Booking" (layer 2): books and cancels appointments. Services: Book and cancel appointments. Calls: storage
+- billing "Billing" (layer 2): issues invoices and takes card payments. Services: Pay invoices. Calls: storage
+- storage "Storage" (layer 3): stores all records for 10 years. Services: Keep records. Calls: none
+Requirements:
+R-001: Patients book and cancel appointments online.
+R-003: Patients pay their invoices by card.
+Example output:
+{"nodes": [
+ {"id": "browser", "name": "User's web browser", "kind": "execution_environment", "subsystem_ids": ["web-ui"]},
+ {"id": "app-server", "name": "Application server", "kind": "device", "subsystem_ids": ["booking", "billing"]},
+ {"id": "db-server", "name": "Database server", "kind": "device", "subsystem_ids": ["storage"]}],
+ "links": [{"source": "browser", "target": "app-server", "label": "HTTPS"},
+           {"source": "app-server", "target": "db-server", "label": "SQL over TLS"}],
+ "reuse": [
+ {"subsystem_id": "billing", "component": "Stripe payments API", "pattern": "Adapter: wraps the payment provider",
+  "mechanism": "delegation"},
+ {"subsystem_id": "storage", "component": "PostgreSQL", "pattern": "", "mechanism": "delegation"},
+ {"subsystem_id": "booking", "component": "", "pattern": "Facade: one entry point for the booking screens",
+  "mechanism": ""}]}"""
+
+
+def format_subsystems(request) -> str:
+    from app.design.decomposition import STYLES
+    style = STYLES.get(request.style or "", "not chosen")
+    lines = [f"Architectural style: {style} ({request.architecture} architecture)", "Subsystems:"]
+    for s in request.subsystems:
+        services = ", ".join(v.name for v in s.services) or "none"
+        lines.append(f'- {s.id} "{s.name}" (layer {s.layer}): {s.description or "no description"} '
+                     f'Services: {services}. Calls: {", ".join(s.depends_on) or "none"}')
+    return "\n".join(lines)

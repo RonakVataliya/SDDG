@@ -106,10 +106,18 @@ def lines(dtype, spec):
     return []
 
 
+# Diagrams drawn from the design, which is where they change: (name, what to change instead).
+DRAWN_FROM_DESIGN = {
+    "package": ("package", "the subsystem decomposition in the Design step"),
+    "subsystem_component": ("component", "the subsystems in the System design stage"),
+    "deployment": ("deployment", "the deployment in the Object design stage"),
+}
+
+
 def layout_view(d):
-    if d["type"] == "package":  # drawn from the design's subsystem decomposition, which is where it changes
-        raise HTTPException(422, "Arranging is not available for package diagrams. Change the subsystem "
-                                 "decomposition in the Design step.")
+    if d["type"] in DRAWN_FROM_DESIGN:
+        name, where = DRAWN_FROM_DESIGN[d["type"]]
+        raise HTTPException(422, f"Arranging is not available for {name} diagrams. Change {where}.")
     nodes = {e["element_id"]: e for e in d["elements"] if e["kind"] not in LINE_KINDS}
     # Line labels come from the stored elements (the same text the Kroki image shows), else from the spec.
     labels = {e["element_id"]: e["label"] for e in d["elements"] if e["kind"] in LINE_KINDS and e.get("label")}
