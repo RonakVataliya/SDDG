@@ -27,7 +27,7 @@ import { ViewerPage } from '@/features/viewer/viewer-page'
 import { AppLayout } from './app-layout'
 import { NotFoundPage } from './not-found-page'
 import { RequireAuth } from './require-auth'
-import { WorkspaceIndex, WorkspaceLayout } from './workspace-layout'
+import { DiagramsIndex, WorkspaceIndex, WorkspaceLayout } from './workspace-layout'
 
 export const routes = [
   { path: '/login', element: <LoginPage /> },
@@ -60,6 +60,8 @@ export const routes = [
               { path: 'settings', element: <SettingsPage /> },
               { path: 'tests', element: <TestsPage /> },
               { path: 'design', element: <DesignPage /> },
+              { path: 'object-design', element: <Navigate to="../design?tab=object_design" replace /> }, // the old Object design stage
+              { path: 'diagrams', element: <DiagramsIndex /> },
               { path: 'diagrams/:diagramId', element: <ViewerPage /> },
             ],
           },

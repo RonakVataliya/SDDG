@@ -63,30 +63,26 @@ test('project names must be unique and at most 100 characters', async ({ page })
   await expect(page.getByRole('list', { name: 'Active projects' }).getByRole('link')).toHaveCount(1)
 })
 
-test('workspace steps and areas unlock as the project moves forward, and each tab opens its page', async ({ page }) => {
+test('workspace stages and areas unlock as the project moves forward, and each one opens its page', async ({ page }) => {
   await createProject(page)
   const steps = page.getByRole('navigation', { name: 'Project steps' })
   const areas = areaNav(page)
+  const stage = (name: RegExp) => steps.getByRole('link', { name })
 
-  // Before any requirements: only the first step is open, the requirement-based areas are locked
-  await expect(steps.getByRole('link')).toHaveCount(1)
-  for (const locked of ['Tests', 'Design', 'Building blocks']) {
-    await expect(areas.getByRole('link', { name: locked })).toHaveCount(0)
-    await expect(areas.getByText(locked)).toBeVisible()
-  }
+  // Before any requirements: Requirements and Hand over are open; the other stages and Building blocks are locked
+  await expect(steps.getByRole('link')).toHaveCount(2)
+  await expect(areas.getByRole('link', { name: 'Building blocks' })).toHaveCount(0)
+  await expect(areas.getByText('Building blocks')).toBeVisible()
 
   await submitRequirements(page)
-  await expect(areas.getByRole('link', { name: 'Tests' })).toBeVisible()
-  await expect(areas.getByRole('link', { name: 'Design' })).toHaveCount(0) // waits for confirmation
+  await expect(stage(/Test cases/)).toBeVisible()
+  await expect(stage(/^[\d ]*Design$/)).toHaveCount(0) // waits for confirmation
   await confirmRequirements(page)
-  await expect(areas.getByRole('link', { name: 'Design' })).toBeVisible()
+  await expect(stage(/^[\d ]*Design$/)).toBeVisible()
   await generateUseCase(page)
 
   const pages: [string, RegExp][] = [
-    ['Tests', /^Tests$/],
-    ['Design', /^Design$/],
     ['Backlog', /^Backlog$/],
-    ['Coverage', /^Requirement coverage$/],
     ['Building blocks', /Building blocks|Extracted items/],
     ['Search', /^Search$/],
     ['Members', /^Members$/],
@@ -101,13 +97,15 @@ test('workspace steps and areas unlock as the project moves forward, and each ta
 
   const stepPages: [RegExp, RegExp][] = [
     [/Requirements/, /^Add requirements$/],
-    [/Review/, /^Requirements \d+$/],
-    [/Choose diagrams/, /^Choose diagrams$/],
-    [/Diagrams/, /^Use Case diagram$/],
+    [/Analysis/, /^Analysis model$/],
+    [/^[\d ]*Design$/, /^Design$/],
+    [/Test cases/, /^Tests$/],
+    [/Hand over/, /^Hand over$/],
   ]
   for (const [step, heading] of stepPages) {
-    await steps.getByRole('link', { name: step }).click()
-    await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible()
+    await stage(step).click()
+    await expect(stage(step)).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByRole('heading', { level: 2, name: heading }).first()).toBeVisible()
   }
 
   // The project card now shows its diagram

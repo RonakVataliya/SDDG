@@ -9,7 +9,7 @@ import { Badge, RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { PageLoading, Spinner } from '@/components/ui/spinner'
-import { typeLabel } from '@/features/generate/diagram-types'
+import { DRAWN_FROM, typeLabel } from '@/features/generate/diagram-types'
 import { CommentsButton } from '@/features/comments/comments-panel'
 import { DriftBanner } from '@/features/traceability/drift-banner'
 import { LayoutCanvas } from '@/features/viewer/layout-canvas'
@@ -104,8 +104,8 @@ export function ViewerPage() {
   const arranging = arrangeFor === diagram.id && !!layout.data
   // Kroki draws from the source and knows nothing of moved positions, so a moved version is drawn here instead.
   const moved = layout.data?.saved ? layout.data : null
-  // A package diagram is drawn from the confirmed subsystem decomposition: it changes there, not here.
-  const fromDesign = diagram.type === 'package'
+  // Package, component (from subsystems) and deployment diagrams are drawn from the design: they change there, not here.
+  const fromDesign = DRAWN_FROM[diagram.type]
   // The stored SVG has the standard look; a saved look (#38) is drawn by Kroki, so that version shows its PNG.
   const styled = !!style.data && !sameStyle(style.data, DEFAULT_STYLE)
 
@@ -128,7 +128,7 @@ export function ViewerPage() {
     <div className="grid min-h-0 flex-1 lg:grid-cols-[250px_minmax(0,1fr)_330px]">
       <DiagramList all={all ?? []} currentId={diagram.id} />
 
-      <section aria-label="Diagram" className="grid-bg relative flex min-h-[560px] flex-col">
+      <section aria-label="Diagram" className="grid-bg relative flex min-h-[560px] flex-col lg:min-h-0 lg:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-2 p-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg leading-tight font-semibold">
@@ -180,11 +180,11 @@ export function ViewerPage() {
           </p>
         )}
         {arranging ? (
-          <div className="mb-4 flex min-h-0 flex-1 flex-col">
+          <div className="mb-4 flex min-h-[440px] flex-1 flex-col">
             <LayoutEditor key={diagram.id} projectId={project.id} layout={layout.data!} title={diagram.title} onClose={() => setArrangeFor(null)} />
           </div>
         ) : (
-          <div ref={canvasRef} className="relative mx-4 mb-4 min-h-0 flex-1 overflow-hidden rounded-xl" onClick={pick}>
+          <div ref={canvasRef} className="relative mx-4 mb-4 min-h-[440px] flex-1 overflow-hidden rounded-xl" onClick={pick}>
             {moved ? (
               <TransformWrapper key={diagram.id} minScale={0.3} maxScale={6} centerOnInit limitToBounds={false} doubleClick={{ disabled: true }}>
                 <ZoomControls />
@@ -230,9 +230,8 @@ export function ViewerPage() {
 
       <aside className="flex min-h-0 flex-col border-l border-rule bg-surface">
         <DriftBanner diagramId={diagram.id} />
-        <div className="border-b border-rule p-4">
-          {element ? (
-            <>
+        {element && (
+          <div className="border-b border-rule p-4">
               <p className="font-mono text-[11px] tracking-[0.08em] text-slate uppercase">Selected · {element.kind.replace('_', ' ')}</p>
               <p className="mt-1 font-display text-xl font-semibold">{element.label}</p>
               <p className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold">
@@ -250,21 +249,14 @@ export function ViewerPage() {
               ) : (
                 <p className="mt-1 text-[12.5px] text-amber">No source requirement: this one was assumed by the generator.</p>
               )}
-            </>
-          ) : (
-            <p className="text-[13px] text-slate">
-              <LinkIcon className="mr-1 inline size-3.5" />
-              Click a shape in the diagram to see the requirement it came from.
-            </p>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <div className="flex items-center justify-between">
             <p className="flex items-center gap-1.5 text-[14px] font-semibold">
               <SparklesIcon className="size-4 text-accent" /> Edit with AI
             </p>
-            <span className="text-[11px] text-slate">each change = new version</span>
           </div>
           <ol ref={threadRef} aria-label="Changes to this diagram" aria-live="polite" className="mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-[13px]">
             {edits.map((v) => {
@@ -299,15 +291,12 @@ export function ViewerPage() {
                 )}
               </li>
             )}
-            {edits.length === 0 && !revise.isPending && !revise.isError && (
-              <li className="text-[12.5px] text-slate">Try “rename Issue book to Lend a book” or “add an Admin who manages accounts”.</li>
-            )}
           </ol>
           {fromDesign ? (
             <p className="mt-3 rounded-[10px] bg-paper px-3 py-2.5 text-[12.5px] text-slate">
-              This diagram is drawn from the confirmed subsystem decomposition.{' '}
-              <Link to="../design?tab=decomposition" className="font-medium text-accent hover:underline">
-                Change it in the Design step
+              This diagram is drawn from {fromDesign.from}.{' '}
+              <Link to={fromDesign.to} className="font-medium text-accent hover:underline">
+                Change it in {fromDesign.stage}
               </Link>
             </p>
           ) : (
@@ -376,7 +365,7 @@ function DiagramList({ all, currentId }: { all: Summary[]; currentId: string }) 
   const groups = new Map<DiagramType, Summary[]>()
   for (const d of [...all].sort((a, b) => b.created_at.localeCompare(a.created_at))) groups.set(d.type, [...(groups.get(d.type) ?? []), d])
   return (
-    <nav aria-label="Your diagrams" className="border-r border-rule bg-surface p-4">
+    <nav aria-label="Your diagrams" className="border-r border-rule bg-surface p-4 lg:overflow-y-auto">
       <div className="flex items-center justify-between">
         <p className="text-[14px] font-semibold">Diagrams</p>
         <Button asChild variant="secondary" size="sm">
@@ -400,7 +389,7 @@ function DiagramList({ all, currentId }: { all: Summary[]; currentId: string }) 
                   className={({ isActive }) => cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] hover:bg-ink/4', isActive && 'border border-rule bg-field')}
                 >
                   <span className={cn('w-6 font-mono text-[11px]', d.id === currentId ? 'font-semibold text-accent' : 'text-slate')}>v{list.length - i}</span>
-                  <span className="min-w-0 flex-1 truncate">{d.instruction ?? (d.type === 'package' ? 'Drawn' : 'Generated')}</span>
+                  <span className="min-w-0 flex-1 truncate">{d.instruction ?? (DRAWN_FROM[d.type] ? 'Drawn' : 'Generated')}</span>
                   {d.out_of_date && <Badge tone="amber">Out of date</Badge>}
                   <span className="text-[11px] text-slate">{formatRelative(d.created_at)}</span>
                 </NavLink>

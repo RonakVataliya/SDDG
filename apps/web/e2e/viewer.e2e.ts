@@ -33,7 +33,7 @@ test('zoom buttons enlarge, shrink and reset the drawing', async ({ page }) => {
 })
 
 test('clicking a shape shows the requirement it was traced to', async ({ page }) => {
-  await expect(page.getByText('Click a shape in the diagram to see the requirement it came from.')).toBeVisible()
+  await expect(page.getByText(/^Selected ·/)).toBeHidden() // nothing chosen yet
   await shape(page, 'Issue book').click()
 
   const side = page.getByRole('complementary')

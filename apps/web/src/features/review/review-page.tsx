@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast'
 import { ConflictDialog } from './conflict-dialog'
 import { CommentsButton } from '@/features/comments/comments-panel'
 import { useWorkspace } from '@/routes/workspace-layout'
+import { RequirementSteps } from '@/features/input/requirement-steps'
 import { cn, formatRelative, plural } from '@/lib/utils'
 
 type Label = NonNullable<Schemas['StatementWrite']['label']>
@@ -96,6 +97,9 @@ export function ReviewPage() {
           <h2 className="font-sans text-[15px] font-semibold tracking-normal">
             Requirements <span className="font-normal text-slate">{all.length}</span>
           </h2>
+          <Link to="../input" className="text-[12.5px] font-medium text-accent hover:underline">
+            Add more text
+          </Link>
           <div role="group" aria-label="Show" className="flex rounded-[9px] bg-rule p-[3px] text-[12.5px] font-medium">
             {[false, true].map((f) => (
               <button
@@ -408,6 +412,7 @@ function ConfirmPanel({ count, summary, openTypes, onFlags }: { count: number; s
 
   return (
     <aside className="space-y-4 self-start">
+      <RequirementSteps current="review" />
       <div className="ticks rounded-xl border border-rule bg-field p-5">
         {project.confirmed ? (
           <>

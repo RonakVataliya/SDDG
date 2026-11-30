@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { errorMessage } from '@/api/errors'
-import { fetchProjectReport, useRequirementCoverage } from '@/api/queries'
+import { fetchProjectDiagramsZip, fetchProjectReport, saveBlob, useRequirementCoverage } from '@/api/queries'
 import { Badge, RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
@@ -9,18 +9,20 @@ import { PageLoading, Spinner } from '@/components/ui/spinner'
 import { typeLabel } from '@/features/generate/diagram-types'
 import { StepHeading } from '@/features/input/input-page'
 import { NamingFlag } from '@/features/traceability/naming-flag'
+import { zipFilename } from '@/features/viewer/export-formats'
 import { plural } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
 import { openReport, printReport } from './report'
 
-/** Which requirements the latest version of each diagram represents. */
+/** Hand over (stage 6): the report with the design, the diagrams ZIP, and which requirements the latest version of each
+ *  diagram represents. */
 export function CoveragePage() {
   const { project } = useWorkspace()
   const { data, error, isPending } = useRequirementCoverage(project.id)
-  const [busy, setBusy] = useState<'open' | 'pdf' | null>(null)
+  const [busy, setBusy] = useState<'open' | 'pdf' | 'zip' | null>(null)
   const [reportError, setReportError] = useState<string | null>(null)
 
-  async function run(what: 'open' | 'pdf', show: typeof openReport) {
+  async function run(what: 'open' | 'pdf' | 'zip', show: typeof openReport) {
     setBusy(what)
     setReportError(null)
     try {
@@ -43,8 +45,8 @@ export function CoveragePage() {
   return (
     <div className="space-y-5">
       <StepHeading
-        title="Requirement coverage"
-        description="Each requirement and the diagrams that represent it (latest version of each diagram)."
+        title="Hand over"
+        description="The project document (an SRS with the requirements, use case descriptions, analysis model, system and object design, test cases and traceability matrix) and the diagrams ZIP. Below, each requirement and the diagrams that represent it (latest version of each diagram)."
         actions={
           <div className="flex flex-col items-end gap-1.5">
             <div className="flex gap-2">
@@ -55,6 +57,14 @@ export function CoveragePage() {
               <Button variant="secondary" disabled={busy !== null} onClick={() => void run('pdf', printReport)}>
                 {busy === 'pdf' && <Spinner label="" />}
                 Download PDF
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={busy !== null}
+                onClick={() => void run('zip', async () => saveBlob(await fetchProjectDiagramsZip(project.id, 'latest'), zipFilename(project.name, 'latest')))}
+              >
+                {busy === 'zip' && <Spinner label="" />}
+                Download diagrams (ZIP)
               </Button>
             </div>
             <p className="text-xs text-slate">In the print dialog, choose &ldquo;Save as PDF&rdquo; as the destination.</p>

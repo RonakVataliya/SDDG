@@ -186,3 +186,9 @@ def test_more_value_shapes():
     assert titles[:3] == ["Valid values, Consultation, S → accepted", "Valid values, Follow-up, M → accepted",
                           "Valid values, Test, S → accepted"]
     assert "days_ahead = 31 (above 30) → rejected" in titles  # a set before it does not stop the range cases
+
+
+def test_exception_flow_is_a_negative_draft():
+    drafts = build_drafts([], [{"kind": "exception", "text": "The payment service is down."}])
+    assert row(drafts[-1]) == ("Exception: The payment service is down.", "Flow", "negative", "medium", None,
+                               ["Flow:exception"])

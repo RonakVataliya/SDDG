@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
 import { DecompositionEditor } from './decomposition-editor'
 import { GoalsEditor } from './goals-editor'
+import { ObjectDesignEditor } from './object-design-editor'
 
 type Content = Record<string, unknown>
 /** What every section editor gets: the content being edited and the server's derived values for the saved version. */
@@ -29,11 +30,13 @@ export type EditorProps = {
   onChange: (content: Content) => void
 }
 
-/** One editor per section kind; a new kind is one entry here (and in the API's KINDS). */
+/** One editor per section kind; a new kind is one entry here (and in the API's KINDS). Every section has an AI draft. */
 const EDITORS: Record<DesignKind, { Editor: ComponentType<EditorProps>; empty: Content }> = {
-  goals: { Editor: GoalsEditor, empty: { goals: [] } },
-  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', subsystems: [] } },
+  goals: { Editor: GoalsEditor, empty: { goals: [], trade_offs: [] } },
+  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', style: 'three_tier', subsystems: [] } },
+  object_design: { Editor: ObjectDesignEditor, empty: { nodes: [], links: [], reuse: [] } },
 }
+
 
 const STATUS = {
   empty: { label: 'Empty', tone: 'neutral' },
@@ -43,7 +46,8 @@ const STATUS = {
 
 const isActive = (status?: string) => status === 'queued' || status === 'running' || status === 'waiting'
 
-/** System Design (Feature 4): one tab per design section, each drafted with AI, edited, saved and confirmed in order. */
+/** The Design stage (system design, Lecture 24, and object design, Lecture 25): one tab per section (design goals,
+ *  subsystem decomposition, object design), each drafted with AI, edited, saved and confirmed in order. */
 export function DesignPage() {
   const { project } = useWorkspace()
   const design = useDesign(project.id)
@@ -59,11 +63,12 @@ export function DesignPage() {
 
   const sections = design.data.sections
   const current = sections.find((s) => s.kind === params.get('tab')) ?? sections[0]
+  const before = (kind: string) => sections[sections.findIndex((s) => s.kind === kind) - 1]?.title
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <StepHeading
         title="Design"
-        description="Turn the confirmed requirements into a system design, one section at a time. Each section unlocks when the one before it is confirmed."
+        description="Design goals and trade-offs, the subsystem decomposition, then object design: the subsystems' interfaces, where they are deployed and what they reuse. Each section unlocks when the one before it is confirmed."
       />
       <div role="tablist" aria-label="Design sections" className="flex gap-1 border-b border-rule">
         {sections.map((s, i) => (
@@ -83,13 +88,19 @@ export function DesignPage() {
           >
             {s.locked && <LockIcon className="mr-1 inline size-3" aria-hidden />}
             {s.title}
-            {s.locked && <span className="block text-xs font-normal">Confirm {sections[i - 1].title} first.</span>}
+            {s.locked && <span className="block text-xs font-normal">Confirm {before(s.kind)} first.</span>}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={`design-panel-${current.kind}`} aria-labelledby={`design-tab-${current.kind}`} className="min-h-0 flex-1 overflow-y-auto">
         {/* A new saved version (a save, a confirm or a finished AI draft) starts the editor again from the server's copy. */}
-        <SectionPanel key={`${current.kind}:${current.version}:${current.status}`} projectId={project.id} section={current} />
+        {current.locked ? (
+          <Notice tone="warning" title={`${current.title} is locked`}>
+            Confirm {before(current.kind)} first.
+          </Notice>
+        ) : (
+          <SectionPanel key={`${current.kind}:${current.version}:${current.status}`} projectId={project.id} section={current} />
+        )}
       </div>
     </div>
   )
@@ -107,9 +118,7 @@ function SectionPanel({ projectId, section }: { projectId: string; section: Desi
   const [draft, setDraft] = useState<Content | null>(null)
   const [asking, setAsking] = useState(false)
 
-  const entry = EDITORS[section.kind]
-  if (!entry) return <Notice tone="warning" title={section.title}>This version of the app cannot edit this section yet.</Notice>
-  const { Editor, empty } = entry
+  const { Editor, empty } = EDITORS[section.kind]
   const dirty = draft !== null
   const busy = isActive(job.data?.status ?? section.job?.status)
   const title = section.title.toLowerCase()

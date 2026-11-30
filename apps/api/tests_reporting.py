@@ -132,6 +132,12 @@ def check_report(client):
     assert '<script>' not in page  # the diagram SVG is inside a data: image, never inline markup
     assert page.count('class="diagram"') == 3  # latest version of use case, class and sequence only
     assert 'Acme · Class · version 2' in page and 'Acme · Use Case · version 2' in page
+    # Laid out as an SRS: cover, contents, numbered chapters, figures in their chapter and the traceability matrix.
+    for text in ('Software Requirements Specification', '<h2>Contents</h2>', 'List of figures', '1</span>Introduction',
+                 '3</span>Specific requirements', 'Functional model', 'Dynamic model', 'Object model',
+                 '8</span>Traceability matrix', 'Project team', 'Figure 1.'):
+        assert text in page, text
+    assert page.index('Acme · Use Case · version 2') < page.index('Acme · Sequence') < page.index('Acme · Class · version 2')
     assert 'Vague.' in page and 'Clashes.' in page and 'Resolved later.' not in page  # open flags only
     assert 'sign-off' not in page.lower() and 'design pack' not in page.lower()  # design packs were dropped
     assert client.get(f'{API}/projects/{pid}/report.html', headers={'Authorization': 'Bearer mock-token:x@example.com'}).status_code == 404

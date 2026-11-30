@@ -1,7 +1,7 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { DesignDecomposition, DesignDecompositionDerived } from '@/api/client'
+import type { DesignDecomposition, DesignDecompositionDerived, DiagramType } from '@/api/client'
 import { useDiagramImage, useDiagrams, useItems } from '@/api/queries'
 import { RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -12,26 +12,34 @@ import { useWorkspace } from '@/routes/workspace-layout'
 import type { EditorProps } from './design-page'
 
 type Subsystem = DesignDecomposition['subsystems'][number]
+/** Lecture 24 architectural styles; same keys as the API's STYLES. Drafts are three-tier; older saves may hold another. */
+export const STYLES = [
+  ['client_server', 'Client/server'],
+  ['three_tier', 'Three-tier'],
+  ['four_tier', 'Four-tier'],
+  ['peer_to_peer', 'Peer-to-peer'],
+  ['repository', 'Repository'],
+  ['mvc', 'Model/View/Controller'],
+  ['pipes_and_filters', 'Pipes and filters'],
+] as const
 const ARCHITECTURES = [
   ['closed', 'Closed', 'A layer calls only the layer directly below it.'],
   ['open', 'Open', 'A layer may call any layer below it.'],
 ] as const
 
 /** A unique id from the name, in the API's slug form; kept when the name changes so depends_on stays valid. */
-function slugFor(name: string, taken: string[]) {
+export function slugFor(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'subsystem'
   let id = base
   for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
   return id
 }
 
-const score = (n: number | null | undefined) => (n == null ? '—' : String(n))
-
 /** 4.2 Subsystem decomposition: subsystems grouped by layer (top first), with their services, classes, dependencies
- *  and requirements; the saved version's cohesion, coupling and warnings; the package diagram once confirmed. */
-export function DecompositionEditor({ content, derived, dirty, disabled, confirmed, requirements, onChange }: EditorProps) {
+ *  and requirements; the saved version's warnings; the package diagram once confirmed. */
+export function DecompositionEditor({ content, derived, disabled, confirmed, requirements, onChange }: EditorProps) {
   const { project } = useWorkspace()
-  const { architecture, subsystems } = content as DesignDecomposition
+  const { architecture, style = null, subsystems } = content as DesignDecomposition
   const summary = derived as DesignDecompositionDerived | null
   // shortcut: only the first page (200) of entities is offered; page through them if a project ever has more.
   const entities = useItems(project.id, 'entity', 1)
@@ -39,10 +47,9 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
   const [adding, setAdding] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const refOf = new Map(requirements.map((r) => [r.id, r.ref]))
-  const nameOf = new Map(subsystems.map((s) => [s.id, s.name]))
   const layers = [...new Set(subsystems.map((s) => s.layer))].sort((a, b) => a - b)
 
-  const update = (next: Subsystem[], arch = architecture) => onChange({ architecture: arch, subsystems: next })
+  const update = (next: Subsystem[], arch = architecture) => onChange({ architecture: arch, style, subsystems: next })
   const change = (id: string, patch: Partial<Subsystem>) => update(subsystems.map((s) => (s.id === id ? { ...s, ...patch } : s)))
   const toggle = (list: string[], value: string, on: boolean) => (on ? [...list, value] : list.filter((v) => v !== value))
   const remove = (id: string) =>
@@ -68,6 +75,11 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
             </label>
           ))}
         </fieldset>
+
+        <p className="text-sm">
+          <span className="font-medium">Architectural style: {STYLES.find(([v]) => v === style)?.[1] ?? 'Three-tier'}.</span>{' '}
+          <span className="text-slate">For now SDDG plans every system as three layers: user interface, application logic, storage.</span>
+        </p>
 
         {subsystems.length === 0 && (
           <p className="rounded-lg border border-dashed border-rule-strong p-6 text-center text-sm text-slate">
@@ -242,58 +254,20 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
       </div>
 
       <aside className="space-y-4">
-        {summary && (
-          <section aria-label="Cohesion and coupling" className="rounded-xl border border-rule bg-field p-3">
-            <h4 className="text-sm font-semibold">Cohesion and coupling</h4>
-            {dirty && <p className="mt-1 text-xs text-slate">These values reflect the last saved version. Save to update them.</p>}
-            <p className="mt-2 text-sm">
-              Overall cohesion <span className="font-medium tabular-nums">{score(summary.cohesion)}</span>
-            </p>
-            <table className="mt-2 w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-slate">
-                  <th className="font-medium">Subsystem</th>
-                  <th className="font-medium">Cohesion</th>
-                  <th className="font-medium">Coupling</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.subsystems.map((m) => (
-                  <tr key={m.id}>
-                    <th scope="row" className="py-0.5 text-left font-normal">
-                      {nameOf.get(m.id) ?? m.id}
-                    </th>
-                    <td className="tabular-nums">{score(m.cohesion)}</td>
-                    <td className="tabular-nums">{m.coupling}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="mt-2 text-xs text-slate">
-              Cohesion: the share of the class relations a subsystem touches that stay inside it (higher is better). Coupling:
-              how many other subsystems it is linked to (lower is better). A dash: no relations between extracted classes to
-              measure.
-            </p>
-          </section>
-        )}
-        <section aria-label="Hints" className="rounded-xl border border-rule bg-field p-3">
-          <h4 className="text-sm font-semibold">Hints</h4>
-          <p className="mt-1 text-xs text-slate">
-            Keep to about 7 ± 2 subsystems and 4 ± 2 layers (3 is a good default). A layer should depend only on layers below
-            it. These never block confirming.
-          </p>
-          {summary && summary.warnings.length > 0 && (
+        {summary && summary.warnings.length > 0 && (
+          <section aria-label="Hints" className="rounded-xl border border-rule bg-field p-3">
+            <h4 className="text-sm font-semibold">Hints</h4>
             <ul className="mt-2 list-disc space-y-1 pl-4 text-sm">
               {summary.warnings.map((w) => (
                 <li key={w.code + w.message}>{w.message}</li>
               ))}
             </ul>
-          )}
-        </section>
+          </section>
+        )}
         <section aria-label="Package diagram" className="rounded-xl border border-rule bg-field p-3">
           <h4 className="text-sm font-semibold">Package diagram</h4>
           {confirmed ? (
-            <PackageDiagram projectId={project.id} />
+            <DrawnDiagram projectId={project.id} type="package" />
           ) : (
             <p className="mt-1 text-xs text-slate">The package diagram is drawn when you confirm this section.</p>
           )}
@@ -303,11 +277,11 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
   )
 }
 
-/** The newest stored package diagram, drawn by the server when the section was confirmed. */
-function PackageDiagram({ projectId }: { projectId: string }) {
+/** The newest stored diagram of a type drawn from the design, by the server when its section was confirmed. */
+export function DrawnDiagram({ projectId, type }: { projectId: string; type: DiagramType }) {
   const diagrams = useDiagrams(projectId)
-  const latest = diagrams.data?.filter((d) => d.type === 'package').sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
-  if (!latest) return diagrams.isPending ? <Spinner label="Loading the package diagram" /> : null
+  const latest = diagrams.data?.filter((d) => d.type === type).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  if (!latest) return diagrams.isPending ? <Spinner label="Loading the diagram" /> : null
   return (
     <div className="mt-2 space-y-2">
       <DiagramImage id={latest.id} alt={latest.title} />
@@ -328,5 +302,5 @@ function DiagramImage({ id, alt }: { id: string; alt: string }) {
     return () => URL.revokeObjectURL(url)
   }, [image.data])
   if (image.isError) return <p className="text-xs text-slate">Couldn't load the diagram image.</p>
-  return src ? <img src={src} alt={alt} className="w-full rounded-md border border-rule bg-white" /> : <Spinner label="Loading the package diagram" />
+  return src ? <img src={src} alt={alt} className="w-full rounded-md border border-rule bg-white" /> : <Spinner label="Loading the diagram" />
 }

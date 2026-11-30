@@ -494,16 +494,20 @@ describe('requirement flags (issue #34)', () => {
     expect(await within(drawer).findByText('No open flags. Nice and clear.')).toBeInTheDocument()
   })
 
-  it('an answer resolves the flag without changing the text', async () => {
+  it('an answer gets the requirement rewritten with it; applying the rewrite changes the text', async () => {
     seedProject({ flagged: true })
     const user = userEvent.setup()
     renderApp('/projects/pr_1/review')
     await user.click(await screen.findByRole('button', { name: /Go through flags/ }))
     const drawer = await screen.findByRole('dialog')
     await user.type(await within(drawer).findByLabelText('Your answer'), 'Under 2 seconds')
-    await user.click(within(drawer).getByRole('button', { name: /Save answer/ }))
-    await waitFor(() => expect(getDb().flags.pr_1[0]).toMatchObject({ status: 'resolved', answer: 'Under 2 seconds' }))
-    expect(getDb().statements.pr_1[1].text).toBe('The system should respond quickly.')
+    await user.click(within(drawer).getByRole('button', { name: 'Rewrite with my answer' }))
+    await waitFor(() => expect(getDb().flags.pr_1[0]).toMatchObject({ status: 'open', answer: 'Under 2 seconds' }))
+    expect(await within(drawer).findByText('The system should respond quickly: Under 2 seconds.')).toBeInTheDocument()
+    expect(within(drawer).getByText('Your answer:').parentElement).toHaveTextContent('Your answer: Under 2 seconds')
+    expect(getDb().statements.pr_1[1].text).toBe('The system should respond quickly.') // not until it is applied
+    await user.click(within(drawer).getByRole('button', { name: 'Apply fix' }))
+    await waitFor(() => expect(getDb().statements.pr_1[1].text).toBe('The system should respond quickly: Under 2 seconds.'))
   })
 
   it('the pill shows the open flag type, not the type of a resolved one', async () => {

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { CpuIcon, PencilIcon, RefreshCwIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Condition, Criterion, TestDesign, TestRequirementSummary } from '@/api/client'
@@ -96,17 +97,20 @@ function DesignBody({ projectId, design, canEdit }: { projectId: string; design:
       )}
 
       {design.flows.length > 0 && (
-        <Section title="Flows" badges={<AiBadge n={1} />}>
+        <Section title="Flows" note="from the use case descriptions in Analysis">
           <ul className="divide-y divide-rule">
             {design.flows.map((f) => (
               <li key={f.id} className="flex gap-3 px-4 py-2.5 text-sm">
                 <span className="w-12 shrink-0 font-mono text-[11px] font-semibold tracking-wide text-slate uppercase">
-                  {f.kind === 'basic' ? 'Basic' : 'Alt'}
+                  {{ basic: 'Basic', alternate: 'Alt', exception: 'Exc' }[f.kind]}
                 </span>
                 {f.text}
               </li>
             ))}
           </ul>
+          <Link to="../generate?view=use-cases" className="block px-4 pb-2.5 text-xs font-medium text-accent hover:underline">
+            Edit them in Use case descriptions
+          </Link>
         </Section>
       )}
 

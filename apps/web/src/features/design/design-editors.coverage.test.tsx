@@ -95,7 +95,7 @@ describe('GoalsEditor', () => {
     expect(changes.at(-1)).toEqual({ goals: [
       { name: 'Efficiency', reason: '', statement_ids: [] },
       { name: 'Reliability', reason: 'Loans must not get lost', statement_ids: ['st_gone', 'st_2'] },
-    ] })
+    ], trade_offs: [] })
     await user.click(screen.getByRole('button', { name: 'Requirements for Reliability' }))
     expect(screen.queryByRole('checkbox', { name: 'Reliability cites R-001' })).not.toBeInTheDocument()
   })
@@ -200,7 +200,7 @@ describe('DecompositionEditor', () => {
     expect(changes.at(-1)!.subsystems[0].services[0].operations).toEqual(['show', 'hide', 'list'])
   })
 
-  it('shows the saved cohesion and coupling with warnings, notes unsaved changes, and offers no classes while loading', async () => {
+  it('shows the saved warnings, and offers no classes while loading', async () => {
     itemsAre('pending')
     const derived = {
       layers: [], package_diagram: '', cohesion: null,
@@ -210,12 +210,8 @@ describe('DecompositionEditor', () => {
         { code: 'too_many_layers', message: 'Use at most 6 layers.', subsystem_ids: [] },
       ],
     }
-    harness(<Controlled Editor={DecompositionEditor} props={{ derived, dirty: true }} initial={{ architecture: 'open', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
-    const scores = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(scores).getByText(/reflect the last saved version/)).toBeInTheDocument()
-    expect(within(scores).getByText('Overall cohesion').textContent).toContain('—')
-    expect(within(scores).getByRole('rowheader', { name: 'old' })).toBeInTheDocument()
-    expect(within(scores).getByRole('rowheader', { name: 'UI' })).toBeInTheDocument()
+    harness(<Controlled Editor={DecompositionEditor} props={{ derived, dirty: true }} initial={{ architecture: 'open', style: 'mvc', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
+    expect(await screen.findByText('Architectural style: Model/View/Controller.')).toBeInTheDocument() // an older save keeps its style
     expect(screen.getAllByText('UI depends on a layer above it.')).toHaveLength(2) // on the card and in the hints
     expect(within(screen.getByRole('region', { name: 'Hints' })).getByText('Use at most 6 layers.')).toBeInTheDocument()
     expect(screen.queryByText(/No classes were extracted/)).not.toBeInTheDocument()
@@ -223,14 +219,12 @@ describe('DecompositionEditor', () => {
     expect(screen.getByText(/drawn when you confirm this section/)).toBeInTheDocument()
   })
 
-  it('shows saved scores without warnings, and is read-only when disabled', async () => {
+  it('shows no hints without warnings, and is read-only when disabled', async () => {
     itemsAre([])
     const derived = { layers: [], package_diagram: '', cohesion: 0.75, subsystems: [], warnings: [] }
     harness(<Controlled Editor={DecompositionEditor} props={{ derived, disabled: true }} initial={{ architecture: 'closed', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
-    const scores = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(scores).getByText('0.75')).toBeInTheDocument()
-    expect(within(scores).queryByText(/reflect the last saved version/)).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Hints' })).queryByRole('list')).not.toBeInTheDocument()
+    expect(await screen.findByText('Architectural style: Three-tier.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Hints' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('New subsystem name')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove UI' })).toBeDisabled()
   })
@@ -244,7 +238,7 @@ describe('DecompositionEditor', () => {
       itemsAre([])
       server.use(http.get(`${P}/diagrams`, () => new Promise<Response>(() => {})))
       confirmedEditor()
-      expect(await screen.findByLabelText('Loading the package diagram')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Loading the diagram')).toBeInTheDocument()
     })
 
     it('shows nothing when no package diagram exists', async () => {
@@ -278,7 +272,7 @@ describe('DecompositionEditor', () => {
         http.get(`${API}/diagrams/:id/export`, () => HttpResponse.json({ detail: 'Kroki is down.' }, { status: 502 })),
       )
       confirmedEditor()
-      expect(await screen.findByLabelText('Loading the package diagram')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Loading the diagram')).toBeInTheDocument()
       expect(await screen.findByText("Couldn't load the diagram image.", {}, { timeout: 5000 })).toBeInTheDocument()
     })
   })
@@ -311,10 +305,15 @@ describe('DesignPage states', () => {
     expect(screen.getByText('Design store offline.')).toBeInTheDocument()
   })
 
-  it('goes back to the first tab, and says when a section kind cannot be edited here', async () => {
-    designIs([section(), section({ kind: 'interfaces' as DesignSection['kind'], title: 'Interfaces' })])
-    const { user, router } = harness(<DesignPage />, '/projects/pr_1/design?tab=interfaces')
-    expect(await screen.findByText('This version of the app cannot edit this section yet.')).toBeInTheDocument()
+  it('goes back to the first tab, and shows every design section as a tab', async () => {
+    designIs([
+      section(),
+      section({ kind: 'decomposition', title: 'Subsystem decomposition', content: { architecture: 'closed', subsystems: [] } }),
+      section({ kind: 'object_design', title: 'Object design' }),
+    ])
+    const { user, router } = harness(<DesignPage />, '/projects/pr_1/design?tab=decomposition')
+    expect(await screen.findByRole('tab', { name: 'Subsystem decomposition', selected: true })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Object design' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Design goals' }))
     expect(router.state.location.search).toBe('')
   })

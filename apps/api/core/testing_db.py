@@ -11,8 +11,10 @@ import os
 
 from core import db
 from core.crypto import encrypt
+from core.use_cases import FLOW_KINDS, lines, list_use_case_flows, use_cases
 
-TEST_JOB_KINDS = ("test_criteria", "test_steps")
+# use_case_flows rebuilds drafts too, so it never runs beside a Tests job.
+TEST_JOB_KINDS = ("test_criteria", "test_steps", "use_case_flows")
 
 
 def _enc_json(value):
@@ -51,10 +53,6 @@ def _condition(r):
             "classes": r["classes"] or [], "boundaries": r["boundaries"] or []}
 
 
-def _flow(r):
-    return {"id": r["id"], "statement_id": r["statement_id"], "kind": r["kind"], "text": r["flow_text"]}
-
-
 def list_designs(pid):
     """Statement id -> {requirement_hash, performance_targets, generated_at}."""
     return {r["statement_id"]: r for r in db.many("SELECT * FROM test_designs WHERE project_id=%s", pid)}
@@ -78,11 +76,14 @@ def get_conditions(pid, sid=None):
     return [_condition(r) for r in db.many("SELECT * FROM test_conditions WHERE project_id=%s ORDER BY seq", pid)]
 
 
-def get_flows(pid, sid=None):
-    if sid:
-        return [_flow(r) for r in db.many(
-            "SELECT * FROM test_flows WHERE project_id=%s AND statement_id=%s ORDER BY seq", pid, sid)]
-    return [_flow(r) for r in db.many("SELECT * FROM test_flows WHERE project_id=%s ORDER BY seq", pid)]
+def get_flows(pid, sid):
+    """The flows a requirement's draft cases are built from: the use case flows (Analysis stage) of every use case whose
+    first requirement this is, so each flow becomes one case, under one requirement. The text is the use case name,
+    and for an alternate or exception flow its condition (its first line) too."""
+    primary = {u["name"]: u["statement_ids"][0] for u in use_cases(pid) if u["statement_ids"]}
+    return [{"id": f["id"], "kind": f["kind"],
+             "text": f["use_case"] if f["kind"] == "basic" else f"{f['use_case']}: {lines(f['text'])[0]}"}
+            for f in list_use_case_flows(pid) if primary.get(f["use_case"]) == sid and f["kind"] in FLOW_KINDS]
 
 
 def get_condition(pid, cid):

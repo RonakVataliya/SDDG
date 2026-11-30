@@ -1,9 +1,7 @@
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
-  CheckIcon,
   FileTextIcon,
-  FlagIcon,
   RefreshCwIcon,
   ShieldCheckIcon,
   Trash2Icon,
@@ -25,16 +23,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { ConsentDialog } from '@/features/privacy/consent-dialog'
 import { useCanEdit, useWorkspace } from '@/routes/workspace-layout'
 import { cn, formatBytes, MAX_DOCUMENTS_PER_PROJECT, MAX_FILE_BYTES, MAX_PROJECT_PAGES, pastedPageCount, plural } from '@/lib/utils'
+import { RequirementSteps } from './requirement-steps'
 import { SAMPLE_REQUIREMENTS, SAMPLE_USER_STORIES } from './sample'
 
 /** Server limit for one submission (the API answers 422 above it). */
 export const MAX_CHARS = 300_000
-
-const HOW = [
-  ['Find requirements', 'The AI splits your text or document into numbered requirements and flags vague ones. Takes a few seconds.'],
-  ['You review and confirm', 'Edit, add or delete anything. Nothing is drawn until you confirm.'],
-  ['Pick diagrams', 'The AI then extracts only what those diagrams need, and draws them.'],
-]
 
 export function InputPage() {
   const { project } = useWorkspace()
@@ -194,14 +187,7 @@ export function InputPage() {
   return (
     <div className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-h-0 flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-semibold">Add requirements</h2>
-            <p className="mt-1 text-[13px] text-slate">
-              Paste functional and non-functional requirements, user stories or SRS text, or upload an SRS document (PDF/DOCX).
-            </p>
-          </div>
-        </div>
+        <h2 className="text-xl font-semibold">Add requirements</h2>
 
         {failed && (
           <Notice tone="error" title="Finding requirements stopped">
@@ -213,23 +199,6 @@ export function InputPage() {
             Write them as sentences, one per line, like &ldquo;The librarian shall issue a book to a member.&rdquo;
           </Notice>
         )}
-        {project.statement_count > 0 && (
-          <Notice title={`This project already has ${plural(project.statement_count, 'requirement')}`}>
-            New text is added to them as new requirements; nothing is replaced. You&rsquo;ll review and confirm the list again
-            afterwards.
-          </Notice>
-        )}
-
-        {/* Project document and page capacity */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-surface px-4 py-2.5 text-[12px] text-slate">
-          <span>
-            Project documents: <strong className="font-semibold text-ink">{documents.length}</strong> of {MAX_DOCUMENTS_PER_PROJECT} max
-          </span>
-          <span>
-            Project pages: <strong className="font-semibold text-ink">{totalDocumentPages}</strong> of {MAX_PROJECT_PAGES} max (
-            {remainingProjectPages} pages remaining)
-          </span>
-        </div>
 
         <div className="flex border-b border-rule" role="tablist" aria-label="Input methods">
           <button type="button" role="tab" aria-selected={activeTab === 'paste'} onClick={() => setActiveTab('paste')} className={tabClass('paste')}>
@@ -314,6 +283,16 @@ export function InputPage() {
 
         {activeTab === 'upload' && (
           <div className="space-y-4">
+            {/* Project document and page capacity: only where documents are added */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rule bg-surface px-4 py-2.5 text-[12px] text-slate">
+              <span>
+                Project documents: <strong className="font-semibold text-ink">{documents.length}</strong> of {MAX_DOCUMENTS_PER_PROJECT} max
+              </span>
+              <span>
+                Project pages: <strong className="font-semibold text-ink">{totalDocumentPages}</strong> of {MAX_PROJECT_PAGES} max (
+                {remainingProjectPages} pages remaining)
+              </span>
+            </div>
             <div
               onDragOver={(e) => {
                 e.preventDefault()
@@ -547,31 +526,8 @@ function checkFormatWarnings(text: string): { warning: string | null } {
 function Side({ children }: { children?: ReactNode }) {
   return (
     <aside className="space-y-4 self-start">
-      <div className="rounded-xl border border-rule bg-surface p-5">
-        <h3 className="font-sans text-[15px] font-semibold tracking-normal">How this works</h3>
-        <ol className="mt-3 space-y-3">
-          {HOW.map(([t, d], i) => (
-            <li key={t} className="flex gap-3">
-              <span className={cn('grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] border-rule-strong font-mono text-[11px]', i === 0 && 'border-accent bg-accent text-on-ink')}>
-                {i + 1}
-              </span>
-              <span>
-                <span className="block text-[13px] font-semibold">{t}</span>
-                <span className="block text-[12px] text-slate">{d}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        {children && <div className="mt-4 border-t border-rule pt-4">{children}</div>}
-      </div>
-      <div className="rounded-xl border border-rule bg-surface p-5">
-        <h3 className="font-sans text-[15px] font-semibold tracking-normal">Write requirements that extract well</h3>
-        <ul className="mt-3 space-y-2 text-[13px] text-ink-2">
-          <li className="flex gap-2"><CheckIcon className="mt-0.5 size-3.5 shrink-0" /> <span>Name who does what: <i>“The librarian shall issue a book.”</i></span></li>
-          <li className="flex gap-2"><CheckIcon className="mt-0.5 size-3.5 shrink-0" /> One requirement per line or sentence.</li>
-          <li className="flex gap-2"><FlagIcon className="mt-0.5 size-3.5 shrink-0" /> Vague words like “quickly” get flagged so you can fix them in Review.</li>
-        </ul>
-      </div>
+      <RequirementSteps current="input" />
+      {children && <div className="rounded-xl border border-rule bg-surface p-4">{children}</div>}
     </aside>
   )
 }

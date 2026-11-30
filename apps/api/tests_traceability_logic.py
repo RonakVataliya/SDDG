@@ -152,6 +152,25 @@ def test_naming():
     assert naming_issues([a, diagram('dg_4', 'Again', [el('q', '  Librarian ', 'actor', 'it_lib')])]) == []  # spacing only
 
 
+def test_naming_ignores_notation_and_parts():
+    # The Hand over false alarms: an operation and its event name, and the states of one object on one diagram.
+    seq = diagram('dg_s', 'Sequence', [el('m1', 'cancelOrder(orderId)', 'message', 'it_cancel'),
+                                       el('m2', 'changeOrderState(orderId, Preparing)', 'message', 'it_state'),
+                                       el('m3', 'placeOrder(items, collectionTime)', 'message', 'it_place')])
+    state = diagram('dg_t', 'State', [el('t1', 'cancel order', 'transition', 'it_cancel'),
+                                      el('t2', 'start preparation', 'transition', 'it_state'),
+                                      el('t3', 'ready', 'transition', 'it_state'),
+                                      el('t4', 'place order', 'transition', 'it_place')]
+                    + [el(f's{n}', n, 'state', 'it_order') for n in ('Placed', 'Preparing', 'Ready', 'Collected')])
+    assert naming_issues([seq, state]) == []
+    # A real disagreement is still found, and shown with the label each diagram uses.
+    cls = diagram('dg_c', 'Class', [el('c', 'Customer_order', 'class', 'it_order2')])
+    uc = diagram('dg_u', 'Use case', [el('a', 'Purchase', 'actor', 'it_order2')])
+    assert [n['label'] for n in naming_issues([cls, uc])[0]['names']] == ['Customer_order', 'Purchase']
+    # Renaming leaves a diagram that shows the item as several parts alone.
+    assert rename_in_diagram({**state, 'spec': None, 'plantuml_source': None, 'svg': ''}, 'it_order', 'Order') is None
+
+
 def test_rename():
     d = {'elements': [el('it_lib', 'Library staff', 'actor', 'it_lib', ['st_1']), el('uc', 'Issue book', 'use_case')],
          'spec': {'actors': [{'id': 'it_lib', 'name': 'Library staff'}], 'usecases': [{'id': 'uc', 'name': 'Issue book'}]},
@@ -175,6 +194,6 @@ if __name__ == '__main__':
     for test in (test_mentions, test_drift, test_naming, test_rename, test_word_endings, test_shape_keeps_only_nodes,
                  test_drift_warnings_in_full, test_drift_ignores_assumptions_even_when_linked,
                  test_drift_checks_every_relationship, test_relationships_are_matched_by_end_names_not_ids,
-                 test_naming_skips_unnamed_elements_anywhere, test_rename_details):
+                 test_naming_skips_unnamed_elements_anywhere, test_rename_details, test_naming_ignores_notation_and_parts):
         test()
     print('traceability logic test passed')

@@ -44,6 +44,7 @@ SECRET = {
     "test_conditions": ("name", "description", "unit", "limits", "set_values", "invalid_values", "classes",
                         "boundaries"),
     "test_flows": ("flow_text",),
+    "use_case_flows": ("use_case", "flow_text"),
     "test_cases": ("title", "test_data", "covers", "preconditions", "steps", "expected"),
     "test_runs": ("name",),
     "test_results": ("note",),
@@ -664,7 +665,8 @@ CHECKER_FLAG_TYPES = ("ambiguous", "incomplete", "conflict")
 
 
 def save_flags(pid, flags, statement_ids):
-    """Stores the checker's flags for these statements, matched to earlier flags by (statement, type, reason).
+    """Stores the checker's flags for these statements, matched to earlier flags by what they are about (statement,
+    type, flagged words, related statement), not by their reason: the AI review may word a reason differently each run.
 
     - An open flag found again stays open (with its answer).
     - A flag the user resolved is not added again, even though the checker still finds it.
@@ -675,13 +677,14 @@ def save_flags(pid, flags, statement_ids):
         # Only the checker's own types: flags raised elsewhere (the Tests feature's 'untestable' questions) must not be
         # resolved as "no longer found" just because the checker never reports that type.
         old = [_decode(r) for r in c.execute(
-            "SELECT id, statement_id, type, reason, status, resolved_by FROM flags "
+            "SELECT id, statement_id, type, trigger_text, related_statement_id, status, resolved_by FROM flags "
             "WHERE project_id=%s AND statement_id = ANY(%s) AND type = ANY(%s)",
             (pid, list(statement_ids), list(CHECKER_FLAG_TYPES))).fetchall()]
-        known = {(f["statement_id"], f["type"], f["reason"]): f for f in old}
+        about = lambda f: (f["statement_id"], f["type"], f.get("trigger_text"), f.get("related_statement_id"))  # noqa: E731
+        known = {about(f): f for f in old}
         found = set()
         for f in flags:
-            key = (f["statement_id"], f["type"], f["reason"])
+            key = about(f)
             if key in found:
                 continue
             found.add(key)

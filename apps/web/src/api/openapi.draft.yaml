@@ -367,6 +367,49 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DesignSection' } } } }
         '409': { description: Section locked, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { description: Refused, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /projects/{project_id}/use-cases:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    get:
+      summary: The latest Use Case diagram's use cases with their basic, alternate and exception flows (Analysis stage)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseList' } } } }
+  /projects/{project_id}/use-cases/flow-jobs:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      summary: AI writes the flows of the chosen use cases (all when names is left out), replacing theirs; 5 per call
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseFlowJobCreate' } } }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { description: No AI consent recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: A Tests or flows job is already running, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: No Use Case diagram yet, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /projects/{project_id}/use-cases/flows:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }]
+    post:
+      summary: Add a flow by hand; the use case's draft test cases are rebuilt in plain code
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseFlowCreate' } } }
+      responses:
+        '201': { description: Added, content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseList' } } } }
+        '422': { description: Not a use case of the latest diagram, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /projects/{project_id}/use-cases/flows/{flow_id}:
+    parameters: [{ $ref: '#/components/parameters/ProjectId' }, { name: flow_id, in: path, required: true, schema: { type: string } }]
+    patch:
+      summary: Edit a flow
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseFlowUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseList' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Delete a flow
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UseCaseList' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /projects/{project_id}/diagrams:
     parameters: [{ $ref: '#/components/parameters/ProjectId' }]
     get:
@@ -1020,8 +1063,8 @@ components:
         description: { type: [string, 'null'] }
     DiagramType:
       type: string
-      enum: [use_case, class, activity, sequence, dfd, component, package]
-      description: package = drawn from the confirmed subsystem decomposition (Design step), never generated
+      enum: [use_case, class, activity, sequence, dfd, component, state, package, subsystem_component, deployment]
+      description: 'Drawn from the design, never generated: package (subsystem decomposition), subsystem_component and deployment (object design). component = generated from the requirements'
     GenerationCreate:
       type: object
       required: [diagram_types]
@@ -1033,7 +1076,7 @@ components:
       required: [id, kind, status, progress]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [extraction, generation, test_criteria, test_steps, design_goals, design_decomposition] }
+        kind: { type: string, enum: [extraction, generation, test_criteria, test_steps, design_goals, design_decomposition, design_object_design, use_case_flows] }
         status: { $ref: '#/components/schemas/JobStatus' }
         queue_position: { type: [integer, 'null'] }
         progress:
@@ -1167,7 +1210,7 @@ components:
         type: { $ref: '#/components/schemas/DiagramType' }
         title: { type: string }
         version: { type: integer, description: Version number of the latest version (1 = first generation) }
-    DesignKind: { type: string, enum: [goals, decomposition], description: Section kinds in order; only implemented kinds exist }
+    DesignKind: { type: string, enum: [goals, decomposition, object_design], description: 'Section kinds in order: goals and decomposition are System design, object_design is Object design (no AI draft)' }
     DesignSection:
       type: object
       required: [kind, title, status, version, content, derived, stale, locked, job, updated_at]
@@ -1176,8 +1219,8 @@ components:
         title: { type: string }
         status: { type: string, enum: [empty, draft, confirmed] }
         version: { type: integer, description: 0 when empty }
-        content: { type: [object, 'null'], additionalProperties: true, description: 'Per kind: goals -> DesignGoals, decomposition -> DesignDecomposition' }
-        derived: { type: [object, 'null'], additionalProperties: true, description: 'Computed from the saved content. Per kind: goals -> DesignGoalsDerived, decomposition -> DesignDecompositionDerived' }
+        content: { type: [object, 'null'], additionalProperties: true, description: 'Per kind: goals -> DesignGoals, decomposition -> DesignDecomposition, object_design -> ObjectDesign' }
+        derived: { type: [object, 'null'], additionalProperties: true, description: 'Computed from the saved content. Per kind: goals -> DesignGoalsDerived, decomposition -> DesignDecompositionDerived, object_design -> ObjectDesignDerived' }
         stale: { type: boolean, description: A requirement it cites changed or was deleted since it was last written }
         locked: { type: boolean, description: The previous section is not confirmed yet }
         job: { oneOf: [{ $ref: '#/components/schemas/Job' }, { type: 'null' }], description: The latest AI draft job of this section }
@@ -1204,6 +1247,16 @@ components:
               name: { type: string, description: One of the 28 lecture 24 design goals }
               reason: { type: string, maxLength: 300 }
               statement_ids: { type: array, items: { type: string } }
+        trade_offs:
+          type: array
+          description: The side of each lecture 24 trade-off the design favours, and why (optional; older goals have none)
+          items:
+            type: object
+            required: [pair, chosen, reason]
+            properties:
+              pair: { type: string, description: 'One of the six lecture 24 pairs, e.g. "Cost vs. Robustness"' }
+              chosen: { type: string, description: One side of the pair }
+              reason: { type: string, maxLength: 300 }
     DesignGoalsDerived:
       type: object
       required: [groups, conflicts]
@@ -1227,6 +1280,7 @@ components:
       required: [architecture, subsystems]
       properties:
         architecture: { type: string, enum: [closed, open], description: 'closed: a layer calls only the layer directly below; open: any lower layer' }
+        style: { type: [string, 'null'], enum: [client_server, three_tier, four_tier, peer_to_peer, repository, mvc, pipes_and_filters, null], description: Lecture 24 architectural style, shown in the package diagram title; null or missing when not chosen }
         subsystems:
           type: array
           minItems: 1
@@ -1423,8 +1477,98 @@ components:
       required: [id, kind, text]
       properties:
         id: { type: string }
-        kind: { type: string, enum: [basic, alternate] }
-        text: { type: string }
+        kind: { $ref: '#/components/schemas/FlowKind' }
+        text: { type: string, description: 'For test design: "<use case>: <flow>", from the use cases whose first requirement this is' }
+    FlowKind: { type: string, enum: [basic, alternate, exception] }
+    UseCaseFlowKind: { type: string, enum: [basic, alternate, exception, precondition, postcondition] }
+    UseCaseFlow:
+      type: object
+      required: [id, kind, text, at_step]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, description: "Basic: its steps, one per line. Alternate or exception: the condition, then its steps, one per line. Pre- or postcondition: one." }
+        at_step: { type: [integer, 'null'], description: The basic-flow step an alternate or exception flow starts from; null for any step }
+    UseCase:
+      type: object
+      required: [name, actors, statement_ids, flows]
+      properties:
+        name: { type: string }
+        actors: { type: array, items: { type: string } }
+        statement_ids: { type: array, items: { type: string }, description: In requirement order; draft test cases go under the first }
+        flows: { type: array, items: { $ref: '#/components/schemas/UseCaseFlow' } }
+    UseCaseList:
+      type: object
+      required: [use_cases, job, warning]
+      properties:
+        use_cases: { type: array, items: { $ref: '#/components/schemas/UseCase' } }
+        job: { oneOf: [{ $ref: '#/components/schemas/Job' }, { type: 'null' }], description: The latest flows job }
+        warning: { type: [string, 'null'], description: 'Set when a hand edit was saved but the draft test cases could not be rebuilt' }
+    UseCaseFlowJobCreate:
+      type: object
+      properties: { names: { type: [array, 'null'], items: { type: string }, maxItems: 200 } }
+    UseCaseFlowCreate:
+      type: object
+      required: [use_case, kind, text]
+      properties:
+        use_case: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        at_step: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+    UseCaseFlowUpdate:
+      type: object
+      required: [kind, text]
+      properties:
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        at_step: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+    ObjectDesign:
+      type: object
+      required: [nodes, links, reuse]
+      properties:
+        nodes:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [id, name, kind, subsystem_ids]
+            properties:
+              id: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,39}$' }
+              name: { type: string, minLength: 1, maxLength: 80 }
+              kind: { type: string, enum: [device, execution_environment] }
+              subsystem_ids: { type: array, items: { type: string }, description: Subsystems deployed on this node }
+        links:
+          type: array
+          items:
+            type: object
+            required: [source, target, label]
+            properties: { source: { type: string }, target: { type: string }, label: { type: string, maxLength: 80 } }
+        reuse:
+          type: array
+          description: Lecture 25 reuse notes, at most one per subsystem
+          items:
+            type: object
+            required: [subsystem_id, component, pattern, mechanism]
+            properties:
+              subsystem_id: { type: string }
+              component: { type: string, maxLength: 200, description: Off-the-shelf component used }
+              pattern: { type: string, maxLength: 200, description: Design pattern used }
+              mechanism: { type: string, enum: ['', inheritance, delegation] }
+    ObjectDesignDerived:
+      type: object
+      required: [component_diagram, deployment_diagram, warnings]
+      properties:
+        component_diagram: { type: string, description: 'PlantUML: each subsystem a component, its services the interfaces it provides, depends_on the ones it requires' }
+        deployment_diagram: { type: string, description: PlantUML of the nodes and the subsystems on them }
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [code, message, subsystem_ids]
+            properties:
+              code: { type: string, enum: [unplaced_subsystem] }
+              message: { type: string }
+              subsystem_ids: { type: array, items: { type: string } }
     PerformanceTarget:
       type: object
       required: [measure, limit, unit]
