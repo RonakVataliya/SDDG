@@ -14,6 +14,7 @@ import { toast } from '@/lib/toast'
 import { ConflictDialog } from './conflict-dialog'
 import { CommentsButton } from '@/features/comments/comments-panel'
 import { useWorkspace } from '@/routes/workspace-layout'
+import { RequirementSteps } from '@/features/input/requirement-steps'
 import { cn, formatRelative, plural } from '@/lib/utils'
 
 type Label = NonNullable<Schemas['StatementWrite']['label']>
@@ -411,6 +412,7 @@ function ConfirmPanel({ count, summary, openTypes, onFlags }: { count: number; s
 
   return (
     <aside className="space-y-4 self-start">
+      <RequirementSteps current="review" />
       <div className="ticks rounded-xl border border-rule bg-field p-5">
         {project.confirmed ? (
           <>

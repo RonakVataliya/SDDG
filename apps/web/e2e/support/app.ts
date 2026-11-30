@@ -35,6 +35,7 @@ export async function signIn(page: Page, email = 'tester@sddg.test') {
       sessionStorage.setItem('e2e.seeded', '1')
       localStorage.setItem('sddg.mock.users', JSON.stringify([{ email, password, verified: true }]))
       localStorage.setItem('sddg.mock.session', JSON.stringify({ email, accessToken: `mock-token:${email}` }))
+      localStorage.setItem('sddg.menu', 'open') // the top bar's menu open, as left by an earlier visit
     },
     { email, password: PASSWORD },
   )

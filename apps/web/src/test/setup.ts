@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
 import { resetDb } from '@/mocks/db'
 import { server } from '@/mocks/node'
 
@@ -20,6 +20,9 @@ if (typeof Blob !== 'undefined') {
 configure({ asyncUtilTimeout: 5000 })
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+// The top bar's menu starts folded for a new device; most tests use what is in it, so they start with it open
+// (app-layout.test.tsx covers the folded menu).
+beforeEach(() => localStorage.setItem('sddg.menu', 'open'))
 afterEach(() => {
   cleanup()
   server.resetHandlers()

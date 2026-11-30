@@ -43,9 +43,10 @@ interaction inside a subsystem (high cohesion, low coupling).
 Organise the subsystems in layers: layer 1 is the top (closest to the users), larger numbers are lower. A layer
 depends only on lower layers and knows nothing of higher ones; subsystems in the same layer are partitions and should
 be weakly coupled. Use 3 layers, a three-tier architecture: layer 1 the user interface, layer 2 the application
-logic, layer 3 the storage and external services; and 7 plus or minus 2 subsystems at most. Put classes that are
-related to each other in the same subsystem, and let a subsystem depend only on the ones it really calls. Choose a "closed" architecture (a layer calls only the layer directly below)
-unless efficiency clearly matters more than modifiability; then choose "open" (a layer may call any lower layer).
+logic (with the domain classes it works on), layer 3 the storage and external services; and 7 plus or minus 2
+subsystems at most. Put classes that are
+related to each other in the same subsystem, and let a subsystem depend only on the ones it really calls. The
+architecture is "closed": a subsystem calls only subsystems in its own layer or the layer directly below.
 
 For each subsystem give:
 - id: a short lowercase slug, unique (e.g. booking).

@@ -128,7 +128,7 @@ export function ViewerPage() {
     <div className="grid min-h-0 flex-1 lg:grid-cols-[250px_minmax(0,1fr)_330px]">
       <DiagramList all={all ?? []} currentId={diagram.id} />
 
-      <section aria-label="Diagram" className="grid-bg relative flex min-h-[560px] flex-col">
+      <section aria-label="Diagram" className="grid-bg relative flex min-h-[560px] flex-col lg:min-h-0 lg:overflow-y-auto">
         <div className="flex flex-wrap items-center gap-2 p-4">
           <div>
             <h2 className="flex items-center gap-2 text-lg leading-tight font-semibold">
@@ -180,11 +180,11 @@ export function ViewerPage() {
           </p>
         )}
         {arranging ? (
-          <div className="mb-4 flex min-h-0 flex-1 flex-col">
+          <div className="mb-4 flex min-h-[440px] flex-1 flex-col">
             <LayoutEditor key={diagram.id} projectId={project.id} layout={layout.data!} title={diagram.title} onClose={() => setArrangeFor(null)} />
           </div>
         ) : (
-          <div ref={canvasRef} className="relative mx-4 mb-4 min-h-0 flex-1 overflow-hidden rounded-xl" onClick={pick}>
+          <div ref={canvasRef} className="relative mx-4 mb-4 min-h-[440px] flex-1 overflow-hidden rounded-xl" onClick={pick}>
             {moved ? (
               <TransformWrapper key={diagram.id} minScale={0.3} maxScale={6} centerOnInit limitToBounds={false} doubleClick={{ disabled: true }}>
                 <ZoomControls />
@@ -230,9 +230,8 @@ export function ViewerPage() {
 
       <aside className="flex min-h-0 flex-col border-l border-rule bg-surface">
         <DriftBanner diagramId={diagram.id} />
-        <div className="border-b border-rule p-4">
-          {element ? (
-            <>
+        {element && (
+          <div className="border-b border-rule p-4">
               <p className="font-mono text-[11px] tracking-[0.08em] text-slate uppercase">Selected · {element.kind.replace('_', ' ')}</p>
               <p className="mt-1 font-display text-xl font-semibold">{element.label}</p>
               <p className="mt-3 flex items-center gap-1.5 text-[13px] font-semibold">
@@ -250,21 +249,14 @@ export function ViewerPage() {
               ) : (
                 <p className="mt-1 text-[12.5px] text-amber">No source requirement: this one was assumed by the generator.</p>
               )}
-            </>
-          ) : (
-            <p className="text-[13px] text-slate">
-              <LinkIcon className="mr-1 inline size-3.5" />
-              Click a shape in the diagram to see the requirement it came from.
-            </p>
-          )}
-        </div>
+          </div>
+        )}
 
         <div className="flex min-h-0 flex-1 flex-col p-4">
           <div className="flex items-center justify-between">
             <p className="flex items-center gap-1.5 text-[14px] font-semibold">
               <SparklesIcon className="size-4 text-accent" /> Edit with AI
             </p>
-            <span className="text-[11px] text-slate">each change = new version</span>
           </div>
           <ol ref={threadRef} aria-label="Changes to this diagram" aria-live="polite" className="mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1 text-[13px]">
             {edits.map((v) => {
@@ -298,9 +290,6 @@ export function ViewerPage() {
                   </p>
                 )}
               </li>
-            )}
-            {edits.length === 0 && !revise.isPending && !revise.isError && (
-              <li className="text-[12.5px] text-slate">Try “rename Issue book to Lend a book” or “add an Admin who manages accounts”.</li>
             )}
           </ol>
           {fromDesign ? (
@@ -376,7 +365,7 @@ function DiagramList({ all, currentId }: { all: Summary[]; currentId: string }) 
   const groups = new Map<DiagramType, Summary[]>()
   for (const d of [...all].sort((a, b) => b.created_at.localeCompare(a.created_at))) groups.set(d.type, [...(groups.get(d.type) ?? []), d])
   return (
-    <nav aria-label="Your diagrams" className="border-r border-rule bg-surface p-4">
+    <nav aria-label="Your diagrams" className="border-r border-rule bg-surface p-4 lg:overflow-y-auto">
       <div className="flex items-center justify-between">
         <p className="text-[14px] font-semibold">Diagrams</p>
         <Button asChild variant="secondary" size="sm">

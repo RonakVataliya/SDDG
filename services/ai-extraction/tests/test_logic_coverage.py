@@ -134,7 +134,7 @@ def test_clean_decomposition_has_no_errors(monkeypatch):
     ai = FixedAI(DecompositionLLMOutput(architecture="Open", subsystems=[subsystem()]))
     monkeypatch.setattr(design, "get_ai_service", lambda: ai)
     result = design.run_decomposition(DecomposeRequest(requirements=LONG))
-    assert result.errors == [] and result.architecture == "open"
+    assert result.errors == [] and result.architecture == "closed"  # three-tier is always closed
     assert [(s.id, s.statement_ids) for s in result.subsystems] == [("booking", ["st_1"])]
 
 

@@ -148,10 +148,10 @@ export function GeneratePage() {
             <CheckIcon /> {plural(project.statement_count, 'requirement')} confirmed
           </Badge>
         </div>
-        {(view === 'extra' ? [{ id: 'extra', label: 'Extra diagrams', shows: 'Data flow, and the component diagram read straight from the requirements' }] : GROUPS).map((g) => (
+        {(view === 'extra' ? [{ id: 'extra', label: 'Extra diagrams' }] : GROUPS).map((g) => (
           <fieldset key={g.id} className="mt-5">
             <legend className="text-[14px] font-semibold">
-              {g.label} <span className="font-normal text-slate">· {g.shows}</span>
+              {g.label}
             </legend>
             <div className="mt-2 grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-4">{PICKABLE.filter((t) => t.group === g.id).map(card)}</div>
           </fieldset>

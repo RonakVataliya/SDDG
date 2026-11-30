@@ -3,10 +3,10 @@ import type { DiagramType } from '@/api/client'
 /** Lecture 24's analysis model: functional, dynamic and object; "extra" are kept but outside the course workflow;
  *  "design" diagrams are drawn from the System design and Object design stages, never generated here. */
 export type DiagramGroup = 'functional' | 'dynamic' | 'object' | 'extra' | 'design'
-export const GROUPS: { id: DiagramGroup; label: string; shows: string }[] = [
-  { id: 'functional', label: 'Functional model', shows: 'What the system does for its actors' },
-  { id: 'dynamic', label: 'Dynamic model', shows: 'How the use cases run over time' },
-  { id: 'object', label: 'Object model', shows: 'The domain classes and how they relate' },
+export const GROUPS: { id: DiagramGroup; label: string }[] = [
+  { id: 'functional', label: 'Functional model' },
+  { id: 'dynamic', label: 'Dynamic model' },
+  { id: 'object', label: 'Object model' },
 ]
 
 export const DIAGRAM_TYPES: { value: DiagramType; label: string; shows: string; available: boolean; group: DiagramGroup }[] = [

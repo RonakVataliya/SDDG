@@ -191,7 +191,7 @@ function TradeOffs({ tradeOffs, disabled, onChange }: { tradeOffs: TradeOff[]; d
     <fieldset className="space-y-2 rounded-xl border border-rule bg-field p-3" disabled={disabled}>
       <legend className="px-1 text-sm font-semibold">Trade-offs</legend>
       <p className="text-xs text-slate">For each typical trade-off, choose the side this design favours and say why. Leave the ones that do not apply.</p>
-      <div className="grid gap-x-6 gap-y-3 xl:grid-cols-2">
+      <div className="grid gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
         {TRADE_OFFS.map((pair, i) => {
           const t = tradeOffs.find((x) => x.pair === pair)
           return (

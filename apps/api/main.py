@@ -48,9 +48,10 @@ async def lifespan(_):
 
 
 app = FastAPI(title="SDDG Backend API", version="2.0.0", lifespan=lifespan)
+ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()],
+    allow_origins=ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -63,7 +64,11 @@ async def unhandled_error(request: Request, exc: Exception):
     message or the URL (either can carry requirement text)."""
     route = getattr(request.scope.get("route"), "path", "unknown route")
     await asyncio.to_thread(db.record_error, "api", "error", f"{type(exc).__name__} in {request.method} {route}")
-    return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    # This answer is sent from outside the CORS middleware, so it gets the header here. Without it the browser
+    # cannot read the 500 and the web app takes the crash for a sleeping server ("The server is waking up").
+    origin = request.headers.get("origin")
+    cors = {"Access-Control-Allow-Origin": origin} if origin in ORIGINS else {}
+    return JSONResponse({"detail": "Internal Server Error"}, status_code=500, headers=cors)
 
 
 app.include_router(layout_router, prefix="/api/v1")

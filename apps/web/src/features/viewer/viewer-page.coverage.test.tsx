@@ -78,7 +78,7 @@ describe('ViewerPage', () => {
     expect(screen.getByText(/No source requirement/)).toBeInTheDocument()
     expect(picture.querySelector('[data-element-id="it_1"]')).not.toHaveAttribute('data-selected')
     await user.click(picture)
-    expect(screen.getByText(/Click a shape in the diagram/)).toBeInTheDocument()
+    expect(screen.queryByText(/Selected ·/)).not.toBeInTheDocument() // nothing selected: the inspector is gone
   })
 
   it('shows an earlier version with a link to the latest and to the later edit, and the latest as edited', async () => {
@@ -151,7 +151,7 @@ describe('ViewerPage', () => {
     }))
     const { router } = renderApp('/projects/pr_1/diagrams/dg_1')
     const box = await screen.findByLabelText('Describe a change to the diagram')
-    expect(screen.getByText(/Try “rename Issue book/)).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Changes to this diagram' })).toBeEmptyDOMElement()
     fireEvent.change(box, { target: { value: 'x'.repeat(400) } })
     expect(screen.getByText('400 / 500')).toHaveClass('text-amber')
     fireEvent.change(box, { target: { value: 'x'.repeat(480) } })

@@ -122,7 +122,13 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
         by_ref.setdefault(_slug(d.id), slug)
     classes = {c.lower(): c for c in request.model.classes}
     claimed = set()
-    layers = {n: i for i, n in enumerate(sorted({d.layer for d, _ in drafts}), start=1)}  # 1..n without gaps
+    # Three-tier, the most widely used (layered) style, whatever the model returned: the top layer is tier 1, the
+    # bottom one tier 3 and any between them tier 2 (fewer than three layers keep 1..n); the architecture is closed;
+    # and a dependency stays in its tier or goes to the one directly below (anything else is dropped).
+    order = sorted({d.layer for d, _ in drafts})
+    layers = {n: i + 1 if len(order) <= 3 else 1 if i == 0 else 3 if i == len(order) - 1 else 2
+              for i, n in enumerate(order)}
+    tier = {slug: layers[d.layer] for (d, _), slug in zip(drafts, slugs)}
     subsystems = []
     for (d, cited), slug in zip(drafts, slugs):
         owned = []
@@ -138,6 +144,8 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
             target = by_ref.get(ref) or by_ref.get(_slug(ref))
             if not target:
                 errors.append(f"{d.name}: dropped unknown dependency {ref!r}")
+            elif not 0 <= tier[target] - tier[slug] <= 1:
+                errors.append(f"{d.name}: dropped dependency {ref!r}: three-tier calls go to the same or next tier")
             elif target != slug and target not in depends:
                 depends.append(target)
         services = [Service(name=s.name.strip()[:120], operations=[o.strip()[:120] for o in s.operations if o.strip()])
@@ -148,7 +156,7 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
     if errors:
         logger.warning("design_decomposition_validation count=%d", len(errors))
     return DecompositionResult(
-        architecture="open" if output.architecture.strip().lower() == "open" else "closed",
+        architecture="closed",
         subsystems=subsystems,
         errors=errors,
         metadata=GenerationMetadata(
