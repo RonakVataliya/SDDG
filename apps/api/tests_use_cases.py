@@ -115,6 +115,8 @@ def check(c):
     edited = c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': 'Courier lost it.', 'at_step': 3}).json()
     assert edited['use_cases'][1]['flows'][0] == {'id': fid, 'kind': 'exception', 'text': 'Courier lost it.', 'at_step': 3}
     assert c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': 'x', 'at_step': 0}).status_code == 422
+    assert c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': '  \n ', 'at_step': 3}).status_code == 422
+    assert c.post(f'{u}/flows', headers=H, json={'use_case': 'Deliver item', 'kind': 'basic', 'text': '   '}).status_code == 422
     assert c.patch(f'{u}/flows/ucf_nope', headers=H, json={'kind': 'basic', 'text': 'x'}).status_code == 404
     assert c.delete(f'{u}/flows/{fid}', headers=H).json()['use_cases'][1]['flows'] == []
     assert c.delete(f'{u}/flows/{fid}', headers=H).status_code == 404

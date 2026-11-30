@@ -15,7 +15,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from core import db
 from core import design_db as ddb
@@ -37,6 +37,14 @@ class FlowUpdate(BaseModel):
     kind: Kind
     text: str = Field(min_length=1, max_length=2000)  # steps one per line; a branch's first line is its condition
     at_step: int | None = Field(default=None, ge=1, le=99)  # the basic-flow step a branch starts from
+
+    @field_validator("text")
+    @classmethod
+    def not_blank(cls, text):
+        """A hand-written flow needs at least one line: spaces alone would store an empty flow (and a blank draft case)."""
+        if not text.strip():
+            raise ValueError("Write at least one line.")
+        return text
 
 
 class FlowCreate(FlowUpdate):
