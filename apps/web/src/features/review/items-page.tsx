@@ -285,7 +285,7 @@ function RedrawButton() {
   const start = useStartGeneration(project.id)
   const navigate = useNavigate()
   // Package diagrams come from the Design step and unavailable types cannot be generated, so neither is redrawn here.
-  const types = [...new Set((diagrams.data ?? []).map((d) => d.type))].filter((t) => DIAGRAM_TYPES.some((x) => x.value === t && x.available && t !== 'package'))
+  const types = [...new Set((diagrams.data ?? []).map((d) => d.type))].filter((t) => DIAGRAM_TYPES.some((x) => x.value === t && x.available && x.group !== 'design'))
   if (!types.length) return null
   return (
     <div className="flex items-center gap-2">

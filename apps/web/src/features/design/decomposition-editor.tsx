@@ -1,24 +1,35 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import type { DesignDecomposition, DesignDecompositionDerived } from '@/api/client'
+import type { DesignDecomposition, DesignDecompositionDerived, DiagramType } from '@/api/client'
 import { useDiagramImage, useDiagrams, useItems } from '@/api/queries'
 import { RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input, Label, Textarea } from '@/components/ui/input'
+import { fieldClass, Input, Label, Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
 import type { EditorProps } from './design-page'
 
 type Subsystem = DesignDecomposition['subsystems'][number]
+/** Lecture 24 architectural styles; same keys as the API's STYLES. Shown in the package diagram's title. */
+export const STYLES = [
+  ['client_server', 'Client/server'],
+  ['three_tier', 'Three-tier'],
+  ['four_tier', 'Four-tier'],
+  ['peer_to_peer', 'Peer-to-peer'],
+  ['repository', 'Repository'],
+  ['mvc', 'Model/View/Controller'],
+  ['pipes_and_filters', 'Pipes and filters'],
+] as const
 const ARCHITECTURES = [
   ['closed', 'Closed', 'A layer calls only the layer directly below it.'],
   ['open', 'Open', 'A layer may call any layer below it.'],
 ] as const
 
 /** A unique id from the name, in the API's slug form; kept when the name changes so depends_on stays valid. */
-function slugFor(name: string, taken: string[]) {
+export function slugFor(name: string, taken: string[]) {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 36) || 'subsystem'
   let id = base
   for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`
@@ -31,7 +42,7 @@ const score = (n: number | null | undefined) => (n == null ? '—' : String(n))
  *  and requirements; the saved version's cohesion, coupling and warnings; the package diagram once confirmed. */
 export function DecompositionEditor({ content, derived, dirty, disabled, confirmed, requirements, onChange }: EditorProps) {
   const { project } = useWorkspace()
-  const { architecture, subsystems } = content as DesignDecomposition
+  const { architecture, style = null, subsystems } = content as DesignDecomposition
   const summary = derived as DesignDecompositionDerived | null
   // shortcut: only the first page (200) of entities is offered; page through them if a project ever has more.
   const entities = useItems(project.id, 'entity', 1)
@@ -42,7 +53,7 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
   const nameOf = new Map(subsystems.map((s) => [s.id, s.name]))
   const layers = [...new Set(subsystems.map((s) => s.layer))].sort((a, b) => a - b)
 
-  const update = (next: Subsystem[], arch = architecture) => onChange({ architecture: arch, subsystems: next })
+  const update = (next: Subsystem[], arch = architecture, nextStyle = style) => onChange({ architecture: arch, style: nextStyle, subsystems: next })
   const change = (id: string, patch: Partial<Subsystem>) => update(subsystems.map((s) => (s.id === id ? { ...s, ...patch } : s)))
   const toggle = (list: string[], value: string, on: boolean) => (on ? [...list, value] : list.filter((v) => v !== value))
   const remove = (id: string) =>
@@ -68,6 +79,24 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
             </label>
           ))}
         </fieldset>
+
+        <div className="max-w-xs space-y-1">
+          <Label htmlFor="architectural-style">Architectural style</Label>
+          <select
+            id="architectural-style"
+            className={cn(fieldClass, 'h-9')}
+            value={style ?? ''}
+            disabled={disabled}
+            onChange={(e) => update(subsystems, architecture, (e.target.value || null) as DesignDecomposition['style'])}
+          >
+            <option value="">Not chosen</option>
+            {STYLES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {subsystems.length === 0 && (
           <p className="rounded-lg border border-dashed border-rule-strong p-6 text-center text-sm text-slate">
@@ -293,7 +322,7 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
         <section aria-label="Package diagram" className="rounded-xl border border-rule bg-field p-3">
           <h4 className="text-sm font-semibold">Package diagram</h4>
           {confirmed ? (
-            <PackageDiagram projectId={project.id} />
+            <DrawnDiagram projectId={project.id} type="package" />
           ) : (
             <p className="mt-1 text-xs text-slate">The package diagram is drawn when you confirm this section.</p>
           )}
@@ -303,11 +332,11 @@ export function DecompositionEditor({ content, derived, dirty, disabled, confirm
   )
 }
 
-/** The newest stored package diagram, drawn by the server when the section was confirmed. */
-function PackageDiagram({ projectId }: { projectId: string }) {
+/** The newest stored diagram of a type drawn from the design, by the server when its section was confirmed. */
+export function DrawnDiagram({ projectId, type }: { projectId: string; type: DiagramType }) {
   const diagrams = useDiagrams(projectId)
-  const latest = diagrams.data?.filter((d) => d.type === 'package').sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
-  if (!latest) return diagrams.isPending ? <Spinner label="Loading the package diagram" /> : null
+  const latest = diagrams.data?.filter((d) => d.type === type).sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+  if (!latest) return diagrams.isPending ? <Spinner label="Loading the diagram" /> : null
   return (
     <div className="mt-2 space-y-2">
       <DiagramImage id={latest.id} alt={latest.title} />
@@ -328,5 +357,5 @@ function DiagramImage({ id, alt }: { id: string; alt: string }) {
     return () => URL.revokeObjectURL(url)
   }, [image.data])
   if (image.isError) return <p className="text-xs text-slate">Couldn't load the diagram image.</p>
-  return src ? <img src={src} alt={alt} className="w-full rounded-md border border-rule bg-white" /> : <Spinner label="Loading the package diagram" />
+  return src ? <img src={src} alt={alt} className="w-full rounded-md border border-rule bg-white" /> : <Spinner label="Loading the diagram" />
 }

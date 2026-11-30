@@ -9,6 +9,8 @@ import { jpegToPdf } from '@/features/viewer/pdf'
 import { env } from '@/lib/env'
 import { advance, createJob, diagramView, getDb, markOutOfDate, membersOf, projectView, publicJob, resetModel, save, styleFor, touch, uid, type DiagramRow } from './db'
 import { designHandlers } from './design'
+import { useCaseHandlers } from './use-cases'
+import { DRAWN_FROM, typeLabel } from '@/features/generate/diagram-types'
 import { detectFlags } from './flags'
 import { activityHandlers } from './activity'
 import { adminHandlers } from './admin'
@@ -101,6 +103,8 @@ export const handlers = [
   ...activityHandlers({ u, authed, ownedProject, notFound }),
   // System design (Feature 4): src/mocks/design.ts
   ...designHandlers({ u, authed, ownedProject, fail, notFound }),
+  // Use case descriptions (Analysis stage): src/mocks/use-cases.ts
+  ...useCaseHandlers({ u, authed, ownedProject, fail, notFound }),
   // Bell, invitations and traceability: src/mocks/collab.ts
   ...collabHandlers({ u, authed, ownedProject, fail, notFound, projectView }, http),
   // Comments and issue reports: src/mocks/comments.ts
@@ -643,7 +647,7 @@ export const handlers = [
       const text = (instruction ?? '').trim()
       if (!text) return fail(422, 'Describe the change you want.')
       if (text.length > 500) return fail(422, 'Keep the change under 500 characters.')
-      if (d.type === 'package') return fail(422, 'Editing is not available for this diagram type.')
+      if (DRAWN_FROM[d.type]) return fail(422, 'Editing is not available for this diagram type.')
       if (!d.model) return fail(422, 'This diagram was made before editing was available. Generate it again, then edit.')
       await delay(import.meta.env.MODE === 'test' ? 0 : 900) // an LLM edit takes a moment
       const result = applyInstruction(d.model, text)
@@ -670,8 +674,8 @@ export const handlers = [
     authed(({ email, params }) => {
       const d = getDb().diagrams.find((x) => x.id === params.diagram_id)
       if (!d || !ownedProject(email, d.project_id)) return notFound()
-      if (d.type === 'package')
-        return fail(422, 'Arranging is not available for package diagrams. Change the subsystem decomposition in the Design step.')
+      if (DRAWN_FROM[d.type])
+        return fail(422, `Arranging is not available for ${typeLabel[d.type].toLowerCase()} diagrams. Change it in ${DRAWN_FROM[d.type]!.stage}.`)
       return HttpResponse.json(layoutView(d))
     }),
   ),
@@ -793,7 +797,7 @@ export const handlers = [
       return new HttpResponse(
         `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
-<title>${e(p.name)} – project report</title></head><body><h1>${e(p.name)}</h1><h2>Requirements</h2><ul>${rows}</ul></body></html>`,
+<title>${e(p.name)} – Software Requirements Specification</title></head><body><p>Software Requirements Specification</p><h1>${e(p.name)}</h1><h2>3 Specific requirements</h2><ul>${rows}</ul></body></html>`,
         { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
       )
     }),

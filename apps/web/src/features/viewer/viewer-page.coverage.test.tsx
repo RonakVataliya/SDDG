@@ -244,12 +244,12 @@ describe('ViewerPage', () => {
     expect(screen.getByRole('img', { name: /version 1/ })).toBeInTheDocument()
   })
 
-  it('sends package diagrams back to the Design step instead of offering AI edits', async () => {
+  it('sends package diagrams back to System design instead of offering AI edits', async () => {
     seedDiagram()
     Object.assign(getDb().diagrams[0], { type: 'package', title: 'Packages', model: undefined })
     save()
     renderApp('/projects/pr_1/diagrams/dg_1')
-    expect(await screen.findByRole('link', { name: 'Change it in the Design step' })).toHaveAttribute('href', '/projects/pr_1/design?tab=decomposition')
+    expect(await screen.findByRole('link', { name: 'Change it in System design' })).toHaveAttribute('href', '/projects/pr_1/design?tab=decomposition')
     expect(within(screen.getByRole('region', { name: 'Diagram' })).getByText(/^Drawn/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Generate again' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Your diagrams' })).getByText('Drawn')).toBeInTheDocument()

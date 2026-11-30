@@ -15,11 +15,19 @@ import { PageLoading, Spinner } from '@/components/ui/spinner'
 import { isConsentError, useConsentRetry } from '@/features/tests/consent-retry'
 import { useCanEdit, useWorkspace } from '@/routes/workspace-layout'
 import { cn, formatRelative, plural } from '@/lib/utils'
-import { ALL_NODES, DIAGRAM_TYPES, NEEDS, NODE_LABEL, typeLabel } from './diagram-types'
+import { ALL_NODES, DIAGRAM_TYPES, DRAWN_FROM, GROUPS, NEEDS, NODE_LABEL, typeLabel } from './diagram-types'
+import { UseCaseDescriptions } from './use-case-descriptions'
 
-// Package diagrams are drawn from the Design step, never generated here.
-const PICKABLE = DIAGRAM_TYPES.filter((t) => t.value !== 'package')
+// Diagrams drawn from the design (package, component from subsystems, deployment) are never generated here.
+const PICKABLE = DIAGRAM_TYPES.filter((t) => t.group !== 'design')
 const AVAILABLE = PICKABLE.filter((t) => t.available).map((t) => t.value)
+/** The Analysis stage's tabs: the analysis model (Lecture 24), the use case descriptions, and extra diagrams kept
+ *  outside the course workflow. */
+const VIEWS = [
+  { id: null, label: 'Analysis model' },
+  { id: 'use-cases', label: 'Use case descriptions' },
+  { id: 'extra', label: 'Extra diagrams' },
+] as const
 
 /** Step 3: pick diagram types, confirm, then follow the run here; the first diagram opens when it's done. */
 export function GeneratePage() {
@@ -69,67 +77,95 @@ export function GeneratePage() {
   if (jobId && !job) return <PageLoading label="Loading run" />
   if (jobId && job) return <RunView job={job} onAgain={() => setParams({})} />
 
+  const view = params.get('view')
   const toggle = (t: DiagramType) => setSelected((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]))
-  const all = AVAILABLE.every((t) => selected.includes(t)) && selected.length === AVAILABLE.length
+  // "Select all" works on the tab's own diagrams, so the extra ones are only picked on purpose.
+  const shown = AVAILABLE.filter((t) => (PICKABLE.find((x) => x.value === t)!.group === 'extra') === (view === 'extra'))
+  const all = shown.every((t) => selected.includes(t))
+  const card = (t: (typeof PICKABLE)[number]) => {
+    const on = selected.includes(t.value) && t.available
+    return (
+      <label
+        key={t.value}
+        title={t.available ? t.shows : 'Not available yet'}
+        className={cn(
+          'rounded-xl border bg-field p-3.5 transition-shadow',
+          t.available ? 'cursor-pointer hover:shadow-[var(--shadow)]' : 'cursor-not-allowed opacity-55',
+          on ? 'border-accent shadow-[0_0_0_1px_var(--accent)]' : 'border-rule',
+        )}
+      >
+        <span className="grid-bg grid h-[100px] place-items-center rounded-lg bg-paper/60">
+          <DiagramGlyph type={t.value} className="h-20 w-36" />
+        </span>
+        <span className="mt-3 flex items-center gap-2">
+          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={on} disabled={!t.available} onChange={() => toggle(t.value)} />
+          <span className="text-[13.5px] font-semibold">{t.label}</span>
+          {!t.available && <Badge className="ml-auto">Coming soon</Badge>}
+        </span>
+        <span className="mt-0.5 block pl-6 text-[12px] text-slate">{t.available ? t.shows : 'Not available yet'}</span>
+        <span className="mt-2 block pl-6 font-mono text-[11px] text-slate">needs {NEEDS[t.value].map((n) => NODE_LABEL[n]).join(', ')}</span>
+      </label>
+    )
+  }
+  const tabs = (
+    <div role="tablist" aria-label="Analysis" className="mb-5 flex gap-1 border-b border-rule">
+      {VIEWS.map((v) => (
+        <button
+          key={v.label}
+          type="button"
+          role="tab"
+          aria-selected={view === v.id}
+          onClick={() => setParams(v.id ? { view: v.id } : {}, { replace: true })}
+          className={cn('-mb-px border-b-2 px-3 py-2 text-sm font-medium', view === v.id ? 'border-accent text-accent-deep' : 'border-transparent text-slate hover:text-ink')}
+        >
+          {v.label}
+        </button>
+      ))}
+    </div>
+  )
+  if (view === 'use-cases')
+    return (
+      <div className="mx-auto w-full max-w-[1400px] p-4 sm:p-7">
+        {tabs}
+        <UseCaseDescriptions />
+      </div>
+    )
 
   return (
     <div className="mx-auto grid w-full max-w-[1400px] gap-6 p-4 sm:p-7 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div>
+        {tabs}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-semibold">Choose diagrams</h2>
-            <p className="mt-1 text-[13px] text-slate">Pick any combination. Every shape links back to the requirement it came from.</p>
+            <h2 className="text-xl font-semibold">{view === 'extra' ? 'Extra diagrams' : 'Analysis model'}</h2>
+            <p className="mt-1 text-[13px] text-slate">
+              {view === 'extra'
+                ? 'Diagrams outside the course workflow, kept for projects that need them. Every shape links back to its requirement.'
+                : 'The functional, dynamic and object models of the confirmed requirements. Every shape links back to the requirement it came from.'}
+            </p>
           </div>
           <Badge tone="success">
             <CheckIcon /> {plural(project.statement_count, 'requirement')} confirmed
           </Badge>
         </div>
-        <fieldset className="mt-5 grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-4">
-          <legend className="sr-only">Diagram types</legend>
-          {PICKABLE.map((t) => {
-            const on = selected.includes(t.value) && t.available
-            return (
-              <label
-                key={t.value}
-                title={t.available ? t.shows : 'Not available yet'}
-                className={cn(
-                  'rounded-xl border bg-field p-3.5 transition-shadow',
-                  t.available ? 'cursor-pointer hover:shadow-[var(--shadow)]' : 'cursor-not-allowed opacity-55',
-                  on ? 'border-accent shadow-[0_0_0_1px_var(--accent)]' : 'border-rule',
-                )}
-              >
-                <span className="grid-bg grid h-[100px] place-items-center rounded-lg bg-paper/60">
-                  <DiagramGlyph type={t.value} className="h-20 w-36" />
-                </span>
-                <span className="mt-3 flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-[var(--accent)]"
-                    checked={on}
-                    disabled={!t.available}
-                    onChange={() => toggle(t.value)}
-                  />
-                  <span className="text-[13.5px] font-semibold">{t.label}</span>
-                  {!t.available && <Badge className="ml-auto">Coming soon</Badge>}
-                </span>
-                <span className="mt-0.5 block pl-6 text-[12px] text-slate">{t.available ? t.shows : 'Not available yet'}</span>
-                <span className="mt-2 block pl-6 font-mono text-[11px] text-slate">needs {NEEDS[t.value].map((n) => NODE_LABEL[n]).join(', ')}</span>
-              </label>
-            )
-          })}
-          {AVAILABLE.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setSelected(all ? ['use_case'] : AVAILABLE)}
-              className="grid place-items-center rounded-xl border-[1.5px] border-dashed border-rule-strong p-4 text-center text-[13px] text-slate hover:text-ink"
-            >
-              <span>
-                <b className="block text-ink">{all ? 'Clear selection' : `Select all ${AVAILABLE.length}`}</b>
-                Good for a full design review
-              </span>
-            </button>
-          )}
-        </fieldset>
+        {(view === 'extra' ? [{ id: 'extra', label: 'Extra diagrams', shows: 'Data flow, and the component diagram read straight from the requirements' }] : GROUPS).map((g) => (
+          <fieldset key={g.id} className="mt-5">
+            <legend className="text-[14px] font-semibold">
+              {g.label} <span className="font-normal text-slate">· {g.shows}</span>
+            </legend>
+            <div className="mt-2 grid grid-cols-2 gap-3.5 md:grid-cols-3 xl:grid-cols-4">{PICKABLE.filter((t) => t.group === g.id).map(card)}</div>
+          </fieldset>
+        ))}
+        {shown.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setSelected((s) => (all ? s.filter((t) => !shown.includes(t)) : [...new Set([...s, ...shown])]))}
+            className="mt-4 rounded-xl border-[1.5px] border-dashed border-rule-strong px-4 py-3 text-center text-[13px] text-slate hover:text-ink"
+          >
+            <b className="block text-ink">{all ? 'Clear these' : `Select all ${shown.length}`}</b>
+            {view === 'extra' ? 'Both extra diagrams' : 'The whole analysis model'}
+          </button>
+        )}
       </div>
 
       <aside className="self-start rounded-xl border border-rule bg-surface p-5">
@@ -176,7 +212,7 @@ export function GeneratePage() {
                         {d.out_of_date && <Badge tone="amber">Out of date</Badge>}
                       </span>
                       <span className="block truncate text-[11.5px] text-slate">
-                        {d.instruction ? `Edited: “${d.instruction}”` : d.type === 'package' ? 'From the Design step' : 'Generated'} · {formatRelative(d.created_at)}
+                        {d.instruction ? `Edited: “${d.instruction}”` : DRAWN_FROM[d.type] ? `From ${DRAWN_FROM[d.type]!.stage}` : 'Generated'} · {formatRelative(d.created_at)}
                       </span>
                     </span>
                   </NavLink>

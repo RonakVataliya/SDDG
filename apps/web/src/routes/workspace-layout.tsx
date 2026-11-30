@@ -1,9 +1,9 @@
 import { CheckIcon, ChevronRightIcon, LockIcon } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router'
-import type { Project } from '@/api/client'
+import type { DesignSection, Project } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
-import { useDiagrams, useFlagSummary, useProject } from '@/api/queries'
+import { useDesign, useDiagrams, useFlagSummary, useProject } from '@/api/queries'
 import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { PageLoading, Spinner } from '@/components/ui/spinner'
@@ -13,20 +13,29 @@ import { cn, plural } from '@/lib/utils'
 import { NotFoundPage } from './not-found-page'
 
 type StepState = 'done' | 'open' | 'locked' | 'working'
-type Step = { n: number; to: string; label: string; state: StepState }
+type Step = { n: number; to: string; label: string; state: StepState; pages: string[] }
 
-function buildSteps(project: Project, latestDiagramId?: string): Step[] {
+/** The design workflow taught in IT314 (Lectures 24-25): each stage is built from the one before it, and a later one
+ *  is marked out of date when an earlier one changes. Stages can be revisited in any order once unlocked. */
+function buildSteps(project: Project, design?: DesignSection[]): Step[] {
   const stage = projectStage(project)
+  const confirmed = (kind: string) => design?.some((s) => s.kind === kind && s.status === 'confirmed')
   return [
-    { n: 1, to: 'input', label: 'Requirements', state: stage === 'extracting' ? 'working' : project.statement_count ? 'done' : 'open' },
-    { n: 2, to: 'review', label: 'Review', state: project.confirmed ? 'done' : project.statement_count ? 'open' : 'locked' },
-    { n: 3, to: 'generate', label: 'Choose diagrams', state: project.confirmed ? (project.diagram_count ? 'done' : 'open') : 'locked' },
-    { n: 4, to: latestDiagramId ? `diagrams/${latestDiagramId}` : 'generate', label: 'Diagrams', state: latestDiagramId ? 'done' : 'locked' },
+    {
+      n: 1, to: 'input', label: 'Requirements', pages: ['input', 'review'], // input and review link to each other
+      state: stage === 'extracting' ? 'working' : project.confirmed ? 'done' : 'open',
+    },
+    { n: 2, to: 'generate', label: 'Analysis', pages: ['generate', 'diagrams'], state: !project.confirmed ? 'locked' : project.diagram_count ? 'done' : 'open' },
+    { n: 3, to: 'design', label: 'System design', pages: ['design'], state: !project.confirmed ? 'locked' : confirmed('decomposition') ? 'done' : 'open' },
+    { n: 4, to: 'object-design', label: 'Object design', pages: ['object-design'], state: !confirmed('decomposition') ? 'locked' : confirmed('object_design') ? 'done' : 'open' },
+    // Tests work straight from the requirements, so they do not wait for the design.
+    { n: 5, to: 'tests', label: 'Test cases', pages: ['tests'], state: project.statement_count && stage !== 'extracting' ? 'open' : 'locked' },
+    { n: 6, to: 'coverage', label: 'Hand over', pages: ['coverage'], state: 'open' },
   ]
 }
 
-/** The 4 steps drawn as a tiny flow diagram: nodes joined by arrows, dashed once the path is locked. */
-function Pipeline({ steps }: { steps: Step[] }) {
+/** The 6 stages drawn as a tiny flow diagram: nodes joined by arrows, dashed once the path is locked. */
+function Pipeline({ steps, area }: { steps: Step[]; area: string }) {
   return (
     <nav aria-label="Project steps" className="overflow-x-auto">
       <ol className="flex items-center">
@@ -66,13 +75,13 @@ function Pipeline({ steps }: { steps: Step[] }) {
             <Fragment key={s.label}>
               <li>
                 {locked ? (
-                  <span aria-disabled className="flex cursor-not-allowed items-center gap-2.5 px-1 py-1">
+                  <span aria-disabled title={`${s.label}: locked until the stage before it is done`} className="flex cursor-not-allowed items-center gap-2.5 px-1 py-1">
                     {node(false)}
                   </span>
                 ) : (
-                  <NavLink to={s.to} className="flex items-center gap-2.5 rounded-full px-1 py-1 hover:bg-ink/5">
-                    {({ isActive }) => node(isActive)}
-                  </NavLink>
+                  <Link to={s.to} aria-current={s.pages.includes(area) ? 'page' : undefined} className="flex items-center gap-2.5 rounded-full px-1 py-1 hover:bg-ink/5">
+                    {node(s.pages.includes(area))}
+                  </Link>
                 )}
               </li>
               {next && (
@@ -91,15 +100,10 @@ function Pipeline({ steps }: { steps: Step[] }) {
 
 type Area = { to: string; label: string; locked?: string }
 
-/** Areas beyond the 4-step pipeline: same visual language, one quieter row under the pipeline header. */
+/** Areas that support every stage, not stages themselves: one quieter row under the stage strip. */
 function buildAreas(project: Project): Area[] {
-  const stage = projectStage(project)
   const areas: Area[] = [
-    // Tests work straight from the requirements, so they do not wait for diagrams.
-    { to: 'tests', label: 'Tests', locked: project.statement_count && stage !== 'extracting' ? undefined : 'Locked until requirements exist' },
-    { to: 'design', label: 'Design', locked: project.confirmed ? undefined : 'Locked until you confirm' },
-    { to: 'backlog', label: 'Backlog' },
-    { to: 'coverage', label: 'Coverage' },
+    { to: 'backlog', label: 'Backlog' }, // user stories, next to the requirements they come from
     { to: 'items', label: 'Building blocks', locked: project.item_count > 0 ? undefined : 'Nothing extracted yet' },
     { to: 'search', label: 'Search' },
   ]
@@ -144,7 +148,7 @@ function AreaNav({ areas }: { areas: Area[] }) {
 }
 
 /** Pages that came from the older panel layout get the same card frame the pipeline pages draw themselves. */
-const FRAMED = ['tests', 'design', 'backlog', 'coverage', 'search', 'members', 'activity', 'settings']
+const FRAMED = ['tests', 'design', 'object-design', 'backlog', 'coverage', 'search', 'members', 'activity', 'settings']
 
 export type WorkspaceContext = { project: Project }
 export const useWorkspace = () => useOutletContext<WorkspaceContext>()
@@ -154,7 +158,7 @@ export const useCanEdit = () => useWorkspace().project.role !== 'viewer'
 export function WorkspaceLayout() {
   const { projectId = '' } = useParams()
   const { data: project, isPending, error } = useProject(projectId)
-  const { data: diagrams } = useDiagrams(projectId)
+  const { data: design } = useDesign(projectId)
   const { data: flagSummary } = useFlagSummary(projectId)
   const { pathname } = useLocation()
   const area = pathname.split('/')[3] ?? ''
@@ -193,7 +197,7 @@ export function WorkspaceLayout() {
           </p>
         </div>
         <div className="ml-auto">
-          <Pipeline steps={buildSteps(project, diagrams?.[0]?.id)} />
+          <Pipeline steps={buildSteps(project, design?.sections)} area={area} />
         </div>
       </div>
       <div className="border-b border-rule bg-surface px-3 py-1.5 sm:px-6">

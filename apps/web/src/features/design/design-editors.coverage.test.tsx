@@ -95,7 +95,7 @@ describe('GoalsEditor', () => {
     expect(changes.at(-1)).toEqual({ goals: [
       { name: 'Efficiency', reason: '', statement_ids: [] },
       { name: 'Reliability', reason: 'Loans must not get lost', statement_ids: ['st_gone', 'st_2'] },
-    ] })
+    ], trade_offs: [] })
     await user.click(screen.getByRole('button', { name: 'Requirements for Reliability' }))
     expect(screen.queryByRole('checkbox', { name: 'Reliability cites R-001' })).not.toBeInTheDocument()
   })
@@ -244,7 +244,7 @@ describe('DecompositionEditor', () => {
       itemsAre([])
       server.use(http.get(`${P}/diagrams`, () => new Promise<Response>(() => {})))
       confirmedEditor()
-      expect(await screen.findByLabelText('Loading the package diagram')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Loading the diagram')).toBeInTheDocument()
     })
 
     it('shows nothing when no package diagram exists', async () => {
@@ -278,7 +278,7 @@ describe('DecompositionEditor', () => {
         http.get(`${API}/diagrams/:id/export`, () => HttpResponse.json({ detail: 'Kroki is down.' }, { status: 502 })),
       )
       confirmedEditor()
-      expect(await screen.findByLabelText('Loading the package diagram')).toBeInTheDocument()
+      expect(await screen.findByLabelText('Loading the diagram')).toBeInTheDocument()
       expect(await screen.findByText("Couldn't load the diagram image.", {}, { timeout: 5000 })).toBeInTheDocument()
     })
   })
@@ -311,10 +311,15 @@ describe('DesignPage states', () => {
     expect(screen.getByText('Design store offline.')).toBeInTheDocument()
   })
 
-  it('goes back to the first tab, and says when a section kind cannot be edited here', async () => {
-    designIs([section(), section({ kind: 'interfaces' as DesignSection['kind'], title: 'Interfaces' })])
-    const { user, router } = harness(<DesignPage />, '/projects/pr_1/design?tab=interfaces')
-    expect(await screen.findByText('This version of the app cannot edit this section yet.')).toBeInTheDocument()
+  it('goes back to the first tab, and shows only the sections of its stage', async () => {
+    designIs([
+      section(),
+      section({ kind: 'decomposition', title: 'Subsystem decomposition', content: { architecture: 'closed', subsystems: [] } }),
+      section({ kind: 'object_design', title: 'Object design' }),
+    ])
+    const { user, router } = harness(<DesignPage />, '/projects/pr_1/design?tab=decomposition')
+    expect(await screen.findByRole('tab', { name: 'Subsystem decomposition', selected: true })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Object design' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Design goals' }))
     expect(router.state.location.search).toBe('')
   })

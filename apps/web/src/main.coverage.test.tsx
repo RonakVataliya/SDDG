@@ -27,6 +27,23 @@ describe('app start-up', () => {
     expect(start).toHaveBeenCalledWith({ onUnhandledRequest: 'bypass', quiet: true })
   })
 
+  it('with mocks on, first removes a mock worker left by an earlier tab, unless one already controls the page', async () => {
+    const unregister = vi.fn(async () => true)
+    const sw = { controller: null as object | null, getRegistrations: vi.fn(async () => [{ unregister }]) }
+    Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true })
+    await import('./main')
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(unregister).toHaveBeenCalledTimes(1)
+
+    vi.resetModules()
+    document.body.innerHTML = '<div id="root"></div>'
+    sw.controller = {}
+    await import('./main')
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
+    expect(sw.getRegistrations).toHaveBeenCalledTimes(1)
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
   it('with mocks off, renders the app without the worker', async () => {
     vi.stubEnv('VITE_USE_MOCKS', 'false')
     await import('./main')

@@ -23,7 +23,7 @@ os.environ['DEV_AUTH_BYPASS'] = 'true'
 from fastapi.testclient import TestClient  # noqa: E402
 import routers.integrated as integrated  # noqa: E402
 import tests_integration  # noqa: E402
-from core import db  # noqa: E402
+from core import db, reporting  # noqa: E402
 from core.crypto import PREFIX  # noqa: E402
 from main import app  # noqa: E402
 from routers import design  # noqa: E402
@@ -544,6 +544,18 @@ def check_object_design(c):
         subsystem('loans', 'Loans and fines', 2, sids=[r1])]})
     obj = section(c, pid, 'object_design')
     assert obj['stale'] and obj['status'] == 'draft'
+
+    # The report has the design sections.
+    page = c.get(f'{API}/projects/{pid}/report.html', headers=H).text
+    for text in ('System design', 'Cost vs. Robustness', 'Architectural style</th><td>Model/View/Controller',
+                 'Object design', 'Librarian PC', 'Stripe SDK', 'Library · Deployment', 'Interface specification'):
+        assert text in page, text
+    # Without links, reuse or a style, the report leaves those parts out; a draft section is marked.
+    out = ''.join(reporting.design_html(str, {}, [], {
+        'decomposition': {'status': 'confirmed', 'derived': None, 'content': {'architecture': 'open', 'subsystems': []}},
+        'object_design': {'status': 'draft', 'content': {'nodes': [], 'links': [], 'reuse': []}}}))
+    assert 'Reuse' not in out and 'Communication links' not in out and '(draft)' in out and 'not chosen' in out
+    assert 'passes every heuristic check' in out
 
 
 def main():

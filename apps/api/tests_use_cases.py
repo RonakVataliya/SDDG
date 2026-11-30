@@ -148,6 +148,10 @@ def check(c):
         conn.execute('DELETE FROM consents WHERE user_id=%s', (f'dev:{EMAIL}',))
     assert c.post(f'{u}/flow-jobs', headers=H, json={}).status_code == 403
 
+    # The report lists the use case descriptions.
+    page = c.get(f'{API}/projects/{pid}/report.html', headers=H).text
+    assert 'Use case descriptions' in page and 'Handle sale goes well.' in page and 'Actors</th><td>Cashier' in page
+
 
 BOOKING = 'Customers pay for their orders at the till.'
 

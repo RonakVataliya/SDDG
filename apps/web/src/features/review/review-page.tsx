@@ -96,6 +96,9 @@ export function ReviewPage() {
           <h2 className="font-sans text-[15px] font-semibold tracking-normal">
             Requirements <span className="font-normal text-slate">{all.length}</span>
           </h2>
+          <Link to="../input" className="text-[12.5px] font-medium text-accent hover:underline">
+            Add more text
+          </Link>
           <div role="group" aria-label="Show" className="flex rounded-[9px] bg-rule p-[3px] text-[12.5px] font-medium">
             {[false, true].map((f) => (
               <button

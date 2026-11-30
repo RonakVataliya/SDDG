@@ -1943,6 +1943,257 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{project_id}/use-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** The latest Use Case diagram's use cases with their basic, alternate and exception flows (Analysis stage) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project_id: components["parameters"]["ProjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UseCaseList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/use-cases/flow-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** AI writes the flows of the chosen use cases (all when names is left out), replacing theirs; 5 per call */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project_id: components["parameters"]["ProjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UseCaseFlowJobCreate"];
+                };
+            };
+            responses: {
+                /** @description Queued */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Job"];
+                    };
+                };
+                /** @description No AI consent recorded */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A Tests or flows job is already running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No Use Case diagram yet */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/use-cases/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a flow by hand; the use case's draft test cases are rebuilt in plain code */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project_id: components["parameters"]["ProjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UseCaseFlowCreate"];
+                };
+            };
+            responses: {
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UseCaseList"];
+                    };
+                };
+                /** @description Not a use case of the latest diagram */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{project_id}/use-cases/flows/{flow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: components["parameters"]["ProjectId"];
+                flow_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a flow */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project_id: components["parameters"]["ProjectId"];
+                    flow_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UseCaseList"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Edit a flow */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    project_id: components["parameters"]["ProjectId"];
+                    flow_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UseCaseFlowUpdate"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UseCaseList"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/projects/{project_id}/diagrams": {
         parameters: {
             query?: never;
@@ -4472,10 +4723,10 @@ export interface components {
             description?: string | null;
         };
         /**
-         * @description package = drawn from the confirmed subsystem decomposition (Design step), never generated
+         * @description Drawn from the design, never generated: package (subsystem decomposition), subsystem_component and deployment (object design). component = generated from the requirements
          * @enum {string}
          */
-        DiagramType: "use_case" | "class" | "activity" | "sequence" | "dfd" | "component" | "package";
+        DiagramType: "use_case" | "class" | "activity" | "sequence" | "dfd" | "component" | "state" | "package" | "subsystem_component" | "deployment";
         GenerationCreate: {
             diagram_types: components["schemas"]["DiagramType"][];
         };
@@ -4487,7 +4738,7 @@ export interface components {
         Job: {
             id: string;
             /** @enum {string} */
-            kind: "extraction" | "generation" | "test_criteria" | "test_steps" | "design_goals" | "design_decomposition";
+            kind: "extraction" | "generation" | "test_criteria" | "test_steps" | "design_goals" | "design_decomposition" | "design_object_design" | "use_case_flows";
             status: components["schemas"]["JobStatus"];
             queue_position?: number | null;
             progress: {
@@ -4631,10 +4882,10 @@ export interface components {
             version: number;
         };
         /**
-         * @description Section kinds in order; only implemented kinds exist
+         * @description Section kinds in order: goals and decomposition are System design, object_design is Object design (no AI draft)
          * @enum {string}
          */
-        DesignKind: "goals" | "decomposition";
+        DesignKind: "goals" | "decomposition" | "object_design";
         DesignSection: {
             kind: components["schemas"]["DesignKind"];
             title: string;
@@ -4642,11 +4893,11 @@ export interface components {
             status: "empty" | "draft" | "confirmed";
             /** @description 0 when empty */
             version: number;
-            /** @description Per kind: goals -> DesignGoals, decomposition -> DesignDecomposition */
+            /** @description Per kind: goals -> DesignGoals, decomposition -> DesignDecomposition, object_design -> ObjectDesign */
             content: {
                 [key: string]: unknown;
             } | null;
-            /** @description Computed from the saved content. Per kind: goals -> DesignGoalsDerived, decomposition -> DesignDecompositionDerived */
+            /** @description Computed from the saved content. Per kind: goals -> DesignGoalsDerived, decomposition -> DesignDecompositionDerived, object_design -> ObjectDesignDerived */
             derived: {
                 [key: string]: unknown;
             } | null;
@@ -4675,6 +4926,14 @@ export interface components {
                 reason: string;
                 statement_ids: string[];
             }[];
+            /** @description The side of each lecture 24 trade-off the design favours, and why (optional; older goals have none) */
+            trade_offs?: {
+                /** @description One of the six lecture 24 pairs, e.g. "Cost vs. Robustness" */
+                pair: string;
+                /** @description One side of the pair */
+                chosen: string;
+                reason: string;
+            }[];
         };
         DesignGoalsDerived: {
             groups: {
@@ -4695,6 +4954,11 @@ export interface components {
              * @enum {string}
              */
             architecture: "closed" | "open";
+            /**
+             * @description Lecture 24 architectural style
+             * @enum {string|null}
+             */
+            style?: "client_server" | "three_tier" | "four_tier" | "peer_to_peer" | "repository" | "mvc" | "pipes_and_filters" | null;
             subsystems: {
                 /** @description Short slug, unique; kept when the name changes */
                 id: string;
@@ -4883,9 +5147,79 @@ export interface components {
         };
         Flow: {
             id: string;
-            /** @enum {string} */
-            kind: "basic" | "alternate";
+            kind: components["schemas"]["FlowKind"];
+            /** @description For test design: "<use case>: <flow>", from the use cases whose first requirement this is */
             text: string;
+        };
+        /** @enum {string} */
+        FlowKind: "basic" | "alternate" | "exception";
+        UseCaseFlow: {
+            id: string;
+            kind: components["schemas"]["FlowKind"];
+            text: string;
+        };
+        UseCase: {
+            name: string;
+            actors: string[];
+            /** @description In requirement order; draft test cases go under the first */
+            statement_ids: string[];
+            flows: components["schemas"]["UseCaseFlow"][];
+        };
+        UseCaseList: {
+            use_cases: components["schemas"]["UseCase"][];
+            /** @description The latest flows job */
+            job: components["schemas"]["Job"] | null;
+            /** @description Set when a hand edit was saved but the draft test cases could not be rebuilt */
+            warning: string | null;
+        };
+        UseCaseFlowJobCreate: {
+            names?: string[] | null;
+        };
+        UseCaseFlowCreate: {
+            use_case: string;
+            kind: components["schemas"]["FlowKind"];
+            text: string;
+        };
+        UseCaseFlowUpdate: {
+            kind: components["schemas"]["FlowKind"];
+            text: string;
+        };
+        ObjectDesign: {
+            nodes: {
+                id: string;
+                name: string;
+                /** @enum {string} */
+                kind: "device" | "execution_environment";
+                /** @description Subsystems deployed on this node */
+                subsystem_ids: string[];
+            }[];
+            links: {
+                source: string;
+                target: string;
+                label: string;
+            }[];
+            /** @description Lecture 25 reuse notes, at most one per subsystem */
+            reuse: {
+                subsystem_id: string;
+                /** @description Off-the-shelf component used */
+                component: string;
+                /** @description Design pattern used */
+                pattern: string;
+                /** @enum {string} */
+                mechanism: "" | "inheritance" | "delegation";
+            }[];
+        };
+        ObjectDesignDerived: {
+            /** @description PlantUML: each subsystem a component, its services the interfaces it provides, depends_on the ones it requires */
+            component_diagram: string;
+            /** @description PlantUML of the nodes and the subsystems on them */
+            deployment_diagram: string;
+            warnings: {
+                /** @enum {string} */
+                code: "unplaced_subsystem";
+                message: string;
+                subsystem_ids: string[];
+            }[];
         };
         PerformanceTarget: {
             measure: string;

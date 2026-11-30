@@ -4,9 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import HTMLResponse
 
 from core import db
+from core import design_db as ddb
+from core import stories_db
 from core.auth import User, get_current_user
 from core.reporting import REPORT_CSP, coverage, diagram_versions, latest_versions, report_html
 from routers.integrated import NOT_FOUND, clean_project_name, project_view, require_project
+from routers.testing_design import Context
+from routers.use_cases import view as use_case_view
 from schemas.api import ProjectDelete, ProjectRename
 
 router = APIRouter()
@@ -60,10 +64,15 @@ def get_coverage(project_id: str, user: User = Depends(get_current_user)):
 
 @router.get("/projects/{project_id}/report.html", response_class=HTMLResponse)
 def get_report(project_id: str, user: User = Depends(get_current_user)):
-    """The combined report as one self-contained, print-styled page (the browser saves it as PDF): cover,
-    coverage, requirements, the latest version of each diagram, open issues and tests."""
+    """The combined report as one self-contained, print-styled page (the browser saves it as PDF), laid out as a
+    Software Requirements Specification and design document: cover, contents, introduction, overall description,
+    requirements, user stories and use case descriptions, the analysis model with its diagrams, system and object
+    design, test cases and results, the traceability matrix and open issues."""
     project = require_project(project_id, user)
     latest = sorted(latest_versions(diagram_versions(db.diagram_rows(project_id))).values(), key=lambda v: v[0])
     diagrams = sorted((db.get_diagram_row(i) | {"version": n} for i, n in latest), key=lambda d: d["created_at"])
-    page = report_html(project, coverage(project_id), diagrams, db.list_flags(project_id, "open"), db.now())
+    page = report_html(project, coverage(project_id), diagrams, db.list_flags(project_id, "open"), db.now(),
+                       use_case_view(project_id)["use_cases"], ddb.sections(project_id),
+                       {"members": db.list_members(project_id), "cases": Context(project_id).cases(),
+                        "stories": stories_db.list_stories(project_id), "items": db.get_items(project_id)})
     return HTMLResponse(page, headers={"Content-Security-Policy": REPORT_CSP})

@@ -41,13 +41,13 @@ describe('Requirement coverage', () => {
     expect(await screen.findByText('No requirements yet')).toBeInTheDocument()
   })
 
-  it('is linked from the workspace header', async () => {
+  it('is the Hand over stage of the workspace header', async () => {
     seedProject()
     const user = userEvent.setup()
     const { router } = renderApp('/projects/pr_1/search')
-    await user.click(await screen.findByRole('link', { name: 'Coverage' }))
+    await user.click(await screen.findByRole('link', { name: /Hand over/ }))
     expect(router.state.location.pathname).toBe('/projects/pr_1/coverage')
-    expect(await screen.findByRole('heading', { name: 'Requirement coverage' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Hand over' })).toBeInTheDocument()
   })
 })
 
@@ -89,8 +89,18 @@ describe('Project report (Feature 3.3)', () => {
     await waitFor(() => expect(tab.location.href).toBe('blob:report'))
     expect(auth).toEqual([expect.stringMatching(/^Bearer /)])
     expect(blobs[0].type).toMatch(/^text\/html/)
-    expect(await blobs[0].text()).toContain('Library system – project report')
+    expect(await blobs[0].text()).toContain('Library system – Software Requirements Specification')
     expect(tab.opener).toBeNull()
+  })
+
+  it('"Download diagrams (ZIP)" saves the latest version of every diagram', async () => {
+    seedDiagram()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const user = userEvent.setup()
+    renderApp('/projects/pr_1/coverage')
+    await user.click(await screen.findByRole('button', { name: 'Download diagrams (ZIP)' }))
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+    expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('library-system-diagrams-latest.zip')
   })
 
   it('"Download PDF" prints the report from a hidden iframe, not the app', async () => {

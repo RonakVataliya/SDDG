@@ -1,6 +1,6 @@
 import { CheckIcon, LockIcon, SaveIcon, SparklesIcon } from 'lucide-react'
 import { type ComponentType, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import type { DesignKind, DesignSection, RequirementStatement } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { useConfirmDesignSection, useDesign, useDesignJob, useSaveDesignSection, useStartDesignDraft, useStatements } from '@/api/queries'
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
 import { DecompositionEditor } from './decomposition-editor'
 import { GoalsEditor } from './goals-editor'
+import { ObjectDesignEditor } from './object-design-editor'
 
 type Content = Record<string, unknown>
 /** What every section editor gets: the content being edited and the server's derived values for the saved version. */
@@ -29,11 +30,26 @@ export type EditorProps = {
   onChange: (content: Content) => void
 }
 
-/** One editor per section kind; a new kind is one entry here (and in the API's KINDS). */
+/** One editor per section kind; a new kind is one entry here (and in the API's KINDS). Every section has an AI draft. */
 const EDITORS: Record<DesignKind, { Editor: ComponentType<EditorProps>; empty: Content }> = {
-  goals: { Editor: GoalsEditor, empty: { goals: [] } },
-  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', subsystems: [] } },
+  goals: { Editor: GoalsEditor, empty: { goals: [], trade_offs: [] } },
+  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', style: null, subsystems: [] } },
+  object_design: { Editor: ObjectDesignEditor, empty: { nodes: [], links: [], reuse: [] } },
 }
+
+/** The two design stages of the workflow (Lectures 24 and 25) and the sections each holds. */
+const STAGES = {
+  system: {
+    title: 'System design',
+    description: 'Design goals and trade-offs, then the subsystem decomposition and its architectural style. Each section unlocks when the one before it is confirmed.',
+    kinds: ['goals', 'decomposition'],
+  },
+  object: {
+    title: 'Object design',
+    description: 'The interfaces of the subsystems, where they are deployed and what they reuse. Draft the deployment and reuse notes with AI or write them yourself; the component and deployment diagrams are drawn from it.',
+    kinds: ['object_design'],
+  },
+} as const
 
 const STATUS = {
   empty: { label: 'Empty', tone: 'neutral' },
@@ -44,7 +60,7 @@ const STATUS = {
 const isActive = (status?: string) => status === 'queued' || status === 'running' || status === 'waiting'
 
 /** System Design (Feature 4): one tab per design section, each drafted with AI, edited, saved and confirmed in order. */
-export function DesignPage() {
+export function DesignPage({ stage = 'system' }: { stage?: keyof typeof STAGES }) {
   const { project } = useWorkspace()
   const design = useDesign(project.id)
   const [params, setParams] = useSearchParams()
@@ -57,14 +73,14 @@ export function DesignPage() {
       </Notice>
     )
 
-  const sections = design.data.sections
+  const all = design.data.sections
+  const { title, description, kinds } = STAGES[stage]
+  const sections = all.filter((s) => (kinds as readonly string[]).includes(s.kind))
   const current = sections.find((s) => s.kind === params.get('tab')) ?? sections[0]
+  const before = (kind: string) => all[all.findIndex((s) => s.kind === kind) - 1]?.title
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <StepHeading
-        title="Design"
-        description="Turn the confirmed requirements into a system design, one section at a time. Each section unlocks when the one before it is confirmed."
-      />
+      <StepHeading title={title} description={description} />
       <div role="tablist" aria-label="Design sections" className="flex gap-1 border-b border-rule">
         {sections.map((s, i) => (
           <button
@@ -83,13 +99,24 @@ export function DesignPage() {
           >
             {s.locked && <LockIcon className="mr-1 inline size-3" aria-hidden />}
             {s.title}
-            {s.locked && <span className="block text-xs font-normal">Confirm {sections[i - 1].title} first.</span>}
+            {s.locked && <span className="block text-xs font-normal">Confirm {before(s.kind)} first.</span>}
           </button>
         ))}
       </div>
       <div role="tabpanel" id={`design-panel-${current.kind}`} aria-labelledby={`design-tab-${current.kind}`} className="min-h-0 flex-1 overflow-y-auto">
         {/* A new saved version (a save, a confirm or a finished AI draft) starts the editor again from the server's copy. */}
-        <SectionPanel key={`${current.kind}:${current.version}:${current.status}`} projectId={project.id} section={current} />
+        {current.locked ? (
+          <Notice tone="warning" title={`${current.title} is locked`}>
+            Confirm {before(current.kind)} first.{' '}
+            {stage === 'object' && (
+              <Link to="../design?tab=decomposition" className="font-medium underline">
+                Go to System design
+              </Link>
+            )}
+          </Notice>
+        ) : (
+          <SectionPanel key={`${current.kind}:${current.version}:${current.status}`} projectId={project.id} section={current} />
+        )}
       </div>
     </div>
   )
@@ -107,9 +134,7 @@ function SectionPanel({ projectId, section }: { projectId: string; section: Desi
   const [draft, setDraft] = useState<Content | null>(null)
   const [asking, setAsking] = useState(false)
 
-  const entry = EDITORS[section.kind]
-  if (!entry) return <Notice tone="warning" title={section.title}>This version of the app cannot edit this section yet.</Notice>
-  const { Editor, empty } = entry
+  const { Editor, empty } = EDITORS[section.kind]
   const dirty = draft !== null
   const busy = isActive(job.data?.status ?? section.job?.status)
   const title = section.title.toLowerCase()

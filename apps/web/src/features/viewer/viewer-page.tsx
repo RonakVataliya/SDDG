@@ -9,7 +9,7 @@ import { Badge, RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { PageLoading, Spinner } from '@/components/ui/spinner'
-import { typeLabel } from '@/features/generate/diagram-types'
+import { DRAWN_FROM, typeLabel } from '@/features/generate/diagram-types'
 import { CommentsButton } from '@/features/comments/comments-panel'
 import { DriftBanner } from '@/features/traceability/drift-banner'
 import { LayoutCanvas } from '@/features/viewer/layout-canvas'
@@ -104,8 +104,8 @@ export function ViewerPage() {
   const arranging = arrangeFor === diagram.id && !!layout.data
   // Kroki draws from the source and knows nothing of moved positions, so a moved version is drawn here instead.
   const moved = layout.data?.saved ? layout.data : null
-  // A package diagram is drawn from the confirmed subsystem decomposition: it changes there, not here.
-  const fromDesign = diagram.type === 'package'
+  // Package, component (from subsystems) and deployment diagrams are drawn from the design: they change there, not here.
+  const fromDesign = DRAWN_FROM[diagram.type]
   // The stored SVG has the standard look; a saved look (#38) is drawn by Kroki, so that version shows its PNG.
   const styled = !!style.data && !sameStyle(style.data, DEFAULT_STYLE)
 
@@ -305,9 +305,9 @@ export function ViewerPage() {
           </ol>
           {fromDesign ? (
             <p className="mt-3 rounded-[10px] bg-paper px-3 py-2.5 text-[12.5px] text-slate">
-              This diagram is drawn from the confirmed subsystem decomposition.{' '}
-              <Link to="../design?tab=decomposition" className="font-medium text-accent hover:underline">
-                Change it in the Design step
+              This diagram is drawn from {fromDesign.from}.{' '}
+              <Link to={fromDesign.to} className="font-medium text-accent hover:underline">
+                Change it in {fromDesign.stage}
               </Link>
             </p>
           ) : (
@@ -400,7 +400,7 @@ function DiagramList({ all, currentId }: { all: Summary[]; currentId: string }) 
                   className={({ isActive }) => cn('flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] hover:bg-ink/4', isActive && 'border border-rule bg-field')}
                 >
                   <span className={cn('w-6 font-mono text-[11px]', d.id === currentId ? 'font-semibold text-accent' : 'text-slate')}>v{list.length - i}</span>
-                  <span className="min-w-0 flex-1 truncate">{d.instruction ?? (d.type === 'package' ? 'Drawn' : 'Generated')}</span>
+                  <span className="min-w-0 flex-1 truncate">{d.instruction ?? (DRAWN_FROM[d.type] ? 'Drawn' : 'Generated')}</span>
                   {d.out_of_date && <Badge tone="amber">Out of date</Badge>}
                   <span className="text-[11px] text-slate">{formatRelative(d.created_at)}</span>
                 </NavLink>

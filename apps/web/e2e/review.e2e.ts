@@ -79,7 +79,7 @@ test('filter box and "Flagged" toggle narrow the list', async ({ page }) => {
 })
 
 test('confirming the requirements unlocks diagram choice', async ({ page }) => {
-  const choose = page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Choose diagrams/ })
+  const choose = page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Analysis/ })
   await expect(choose).toHaveCount(0)
   await expect(page.getByText('Ready to confirm?')).toBeVisible()
   await page.getByRole('button', { name: `Confirm ${REQUIREMENT_COUNT} requirements` }).click()

@@ -60,6 +60,7 @@ export const routes = [
               { path: 'settings', element: <SettingsPage /> },
               { path: 'tests', element: <TestsPage /> },
               { path: 'design', element: <DesignPage /> },
+              { path: 'object-design', element: <DesignPage stage="object" /> },
               { path: 'diagrams/:diagramId', element: <ViewerPage /> },
             ],
           },

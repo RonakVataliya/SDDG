@@ -38,20 +38,20 @@ describe('Design page', () => {
     } as unknown as typeof ResizeObserver
   })
 
-  it('is a project area, locked until the requirements are confirmed', async () => {
+  it('is stage 3 of the project, locked until the requirements are confirmed', async () => {
     await seedDesign({ confirmed: false })
     const first = renderApp('/projects/pr_1/review')
-    const rail = await screen.findByRole('navigation', { name: 'Project areas' })
-    expect(within(rail).getByText('Design').closest('[aria-disabled]')).not.toBeNull()
-    expect(within(rail).queryByRole('link', { name: /Design/ })).not.toBeInTheDocument()
+    const rail = await screen.findByRole('navigation', { name: 'Project steps' })
+    expect(within(rail).getByText('System design').closest('[aria-disabled]')).not.toBeNull()
+    expect(within(rail).queryByRole('link', { name: /System design/ })).not.toBeInTheDocument()
     first.unmount()
 
     getDb().projects[0].confirmed_at = new Date().toISOString()
     save()
     const user = userEvent.setup()
     renderApp('/projects/pr_1/review')
-    const areas = await screen.findByRole('navigation', { name: 'Project areas' })
-    await user.click(within(areas).getByRole('link', { name: 'Design' }))
+    const areas = await screen.findByRole('navigation', { name: 'Project steps' })
+    await user.click(within(areas).getByRole('link', { name: /System design/ }))
     expect(await screen.findByRole('tab', { name: 'Design goals', selected: true })).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Generate' })).not.toBeInTheDocument()
   })

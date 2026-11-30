@@ -10,7 +10,7 @@ import {
   UploadIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import type { ProjectDocument } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
@@ -216,7 +216,10 @@ export function InputPage() {
         {project.statement_count > 0 && (
           <Notice title={`This project already has ${plural(project.statement_count, 'requirement')}`}>
             New text is added to them as new requirements; nothing is replaced. You&rsquo;ll review and confirm the list again
-            afterwards.
+            afterwards.{' '}
+            <Link to="../review" className="font-medium underline">
+              Review them
+            </Link>
           </Notice>
         )}
 

@@ -73,6 +73,12 @@ export type DesignGoals = Schemas['DesignGoals']
 export type DesignGoalsDerived = Schemas['DesignGoalsDerived']
 export type DesignDecomposition = Schemas['DesignDecomposition']
 export type DesignDecompositionDerived = Schemas['DesignDecompositionDerived']
+export type ObjectDesign = Schemas['ObjectDesign']
+export type ObjectDesignDerived = Schemas['ObjectDesignDerived']
+// Use case descriptions (Analysis stage)
+export type UseCase = Schemas['UseCase']
+export type UseCaseList = Schemas['UseCaseList']
+export type FlowKind = Schemas['FlowKind']
 
 const authMiddleware: Middleware = {
   async onRequest({ request }) {

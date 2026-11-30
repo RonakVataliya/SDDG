@@ -1,5 +1,5 @@
 /** MOCK ONLY. In-browser stand-in for the backend's Postgres, persisted to localStorage between reloads. */
-import type { Diagram, ExtractedItem, Job, ProjectDocument, RequirementStatement, Story } from '@/api/client'
+import type { Diagram, ExtractedItem, FlowKind, Job, ProjectDocument, RequirementStatement, Story } from '@/api/client'
 import { DEFAULT_STYLE, type DiagramStyle } from '@/features/viewer/style'
 import type { components } from '@/api/schema'
 import { extractItems, splitStatements } from './extract'
@@ -91,6 +91,8 @@ export type MockDb = {
   nextStory: Record<string, number>
   documents: Record<string, ProjectDocument[]>
   flags: Record<string, FlagRow[]>
+  /** Use case descriptions (Analysis stage), per project: flows by use case name. */
+  useCaseFlows?: Record<string, { id: string; use_case: string; kind: FlowKind; text: string }[]>
 }
 
 const KEY = 'sddg.mock.db'
