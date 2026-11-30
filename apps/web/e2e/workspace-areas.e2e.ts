@@ -76,8 +76,9 @@ test('backlog: create a user story linked to a requirement', async ({ page }) =>
   await page.getByRole('combobox', { name: 'Filter by requirement' }).selectOption({ index: 3 }) // R-003
   await expect(stories).toBeVisible()
 
-  // The requirement links back to its story on the Review page
+  // The requirement links back to its story on the Review page (the Requirements stage opens Add requirements)
   await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Requirements/ }).click()
+  await page.getByRole('link', { name: 'Review them' }).click()
   await expect(page.getByRole('region', { name: 'Requirements' }).getByRole('listitem').filter({ hasText: 'R-003' })).toContainText('Stories:')
 })
 

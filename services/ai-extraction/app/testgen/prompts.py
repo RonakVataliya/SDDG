@@ -63,17 +63,38 @@ def format_cases(cases) -> str:
 
 
 
-USE_CASE_FLOWS_SYSTEM_PROMPT = """You write use case descriptions (IT314 Lecture 7: basic, alternate and exception flows).
+USE_CASE_FLOWS_SYSTEM_PROMPT = """You write use case descriptions (IT314: one primary scenario and its secondary scenarios).
 Each input use case has a name, the actors who take part and the requirements it realises. For EACH use case return
-its name, exactly as given, and its flows:
-- one basic flow: the main success path, as one or two sentences ("The customer picks the items, pays by card and
-  gets a receipt").
-- at most two alternate flows: realistic other ways the use case ends well or is turned down by a rule
-  ("The card is declined; the customer is asked for another card").
-- at most one exception flow: an error the system must handle ("The payment service does not answer; the sale is
-  kept as pending and the cashier is told to retry").
+its name, exactly as given, and:
+- preconditions: 1 to 3 things that must be true before it starts ("The customer is logged in").
+- basic_flow: the primary scenario, the normal course of events, as 3 to 9 numbered steps that alternate between an
+  actor and the system. Each step is ONE short sentence that starts with who acts: an actor's name or "The system"
+  ("The customer inserts a card", "The system asks for a PIN").
+- alternate_flows: at most 2. An alternative meets the goal of the use case by a different sequence of steps
+  ("The customer pays with a voucher").
+- exception_flows: at most 1. An exception handles a condition that differs from the norm: an invalid input or a
+  failure ("The card is not valid").
+  Each alternate or exception flow gives at_step, the number of the basic-flow step where it starts; condition, what
+  is different at that step, one short sentence; and steps, 1 to 4 sentences of what happens then ("The system ejects
+  the card"), ending in how the use case ends or which step it goes back to.
+- postconditions: 1 to 3 things that are true when the basic flow ends ("The sale is recorded").
 Write only about this use case, in the requirements' own words; use the actors' names; never invent a feature the
-requirements do not mention. Return every use case you were given, once, and nothing else."""
+requirements do not mention. Return every use case you were given, once, and nothing else.
+
+Example input:
+use case: Withdraw cash
+actors: Customer
+requirement R-001: The customer withdraws cash with a card and a PIN.
+Example output:
+{"use_cases": [{"name": "Withdraw cash",
+ "preconditions": ["The ATM has cash."],
+ "basic_flow": ["The customer inserts a card.", "The system asks for the PIN.", "The customer enters the PIN.",
+   "The system checks that the PIN is valid.", "The system asks for the amount.", "The customer enters the amount.",
+   "The system gives the cash and returns the card."],
+ "alternate_flows": [{"at_step": 6, "condition": "The customer asks for a receipt.",
+   "steps": ["The system prints a receipt.", "Back to step 7."]}],
+ "exception_flows": [{"at_step": 4, "condition": "The PIN is not valid.", "steps": ["The system ejects the card."]}],
+ "postconditions": ["The customer has the cash and the card."]}]}"""
 
 
 def format_use_cases(use_cases) -> str:

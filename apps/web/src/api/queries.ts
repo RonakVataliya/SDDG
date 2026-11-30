@@ -318,8 +318,8 @@ export function useStartUseCaseFlows(projectId: string) {
 }
 
 type FlowChange =
-  | { action: 'add'; use_case: string; kind: FlowKind; text: string }
-  | { action: 'edit'; id: string; kind: FlowKind; text: string }
+  | { action: 'add'; use_case: string; kind: FlowKind; text: string; at_step: number | null }
+  | { action: 'edit'; id: string; kind: FlowKind; text: string; at_step: number | null }
   | { action: 'delete'; id: string }
 
 /** Add, edit or delete one flow; the server answers with every use case (and rebuilds the Tests drafts). */
@@ -330,9 +330,9 @@ export function useChangeUseCaseFlow(projectId: string) {
     mutationFn: (c: FlowChange) =>
       unwrap(
         c.action === 'add'
-          ? api.POST('/projects/{project_id}/use-cases/flows', { ...projectPath(projectId), body: { use_case: c.use_case, kind: c.kind, text: c.text } })
+          ? api.POST('/projects/{project_id}/use-cases/flows', { ...projectPath(projectId), body: { use_case: c.use_case, kind: c.kind, text: c.text, at_step: c.at_step } })
           : c.action === 'edit'
-            ? api.PATCH('/projects/{project_id}/use-cases/flows/{flow_id}', { ...flowPath(c.id), body: { kind: c.kind, text: c.text } })
+            ? api.PATCH('/projects/{project_id}/use-cases/flows/{flow_id}', { ...flowPath(c.id), body: { kind: c.kind, text: c.text, at_step: c.at_step } })
             : api.DELETE('/projects/{project_id}/use-cases/flows/{flow_id}', flowPath(c.id)),
       ),
     onSuccess: (list) => {

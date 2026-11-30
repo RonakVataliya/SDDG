@@ -33,7 +33,7 @@ export type EditorProps = {
 /** One editor per section kind; a new kind is one entry here (and in the API's KINDS). Every section has an AI draft. */
 const EDITORS: Record<DesignKind, { Editor: ComponentType<EditorProps>; empty: Content }> = {
   goals: { Editor: GoalsEditor, empty: { goals: [], trade_offs: [] } },
-  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', style: null, subsystems: [] } },
+  decomposition: { Editor: DecompositionEditor, empty: { architecture: 'closed', style: 'three_tier', subsystems: [] } },
   object_design: { Editor: ObjectDesignEditor, empty: { nodes: [], links: [], reuse: [] } },
 }
 

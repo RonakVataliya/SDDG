@@ -5153,10 +5153,15 @@ export interface components {
         };
         /** @enum {string} */
         FlowKind: "basic" | "alternate" | "exception";
+        /** @enum {string} */
+        UseCaseFlowKind: "basic" | "alternate" | "exception" | "precondition" | "postcondition";
         UseCaseFlow: {
             id: string;
-            kind: components["schemas"]["FlowKind"];
+            kind: components["schemas"]["UseCaseFlowKind"];
+            /** @description Basic: its steps, one per line. Alternate or exception: the condition, then its steps, one per line. Pre- or postcondition: one. */
             text: string;
+            /** @description The basic-flow step an alternate or exception flow starts from; null for any step */
+            at_step: number | null;
         };
         UseCase: {
             name: string;
@@ -5177,12 +5182,14 @@ export interface components {
         };
         UseCaseFlowCreate: {
             use_case: string;
-            kind: components["schemas"]["FlowKind"];
+            kind: components["schemas"]["UseCaseFlowKind"];
             text: string;
+            at_step?: number | null;
         };
         UseCaseFlowUpdate: {
-            kind: components["schemas"]["FlowKind"];
+            kind: components["schemas"]["UseCaseFlowKind"];
             text: string;
+            at_step?: number | null;
         };
         ObjectDesign: {
             nodes: {

@@ -4,7 +4,7 @@ else (classes, boundaries, draft cases, runs, coverage) in plain code.
 
   POST /tests/criteria  AI request 1: criteria, conditions, questions (<= 5 requirements per call)
   POST /tests/steps     AI request 2: preconditions, steps, expected results for kept cases (<= 6 per call)
-  POST /tests/use-case-flows  basic, alternate and exception flows per use case, for Analysis (<= 5 per call)
+  POST /tests/use-case-flows  use case descriptions (conditions, numbered flows) for Analysis (<= 5 per call)
 
 Errors follow the diagram routers: 429 ai_busy (the backend waits Retry-After and retries), 503 AI unavailable,
 422 validation, 500 anything else.
@@ -51,5 +51,5 @@ async def steps(request: StepsRequest) -> StepsResult:
 
 @router.post("/use-case-flows", response_model=UseCaseFlowsResult)
 async def use_case_flows(request: UseCaseFlowsRequest) -> UseCaseFlowsResult:
-    """Flows for up to 5 use cases (more is a 422: the backend splits larger sets)."""
+    """Descriptions of up to 5 use cases (more is a 422: the backend splits larger sets)."""
     return await _call(run_use_case_flows, request, "use_case_flows")

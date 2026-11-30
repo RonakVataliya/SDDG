@@ -96,23 +96,39 @@ def drift_warnings(root, current, statements):
 # The same model item named differently on different diagrams
 # ---------------------------------------------------------------------------------------------------------------
 
+def _same_name(label):
+    """A label as compared across diagram kinds: an operation's arguments dropped and camelCase split, so
+    "cancelOrder(orderId)" on a Sequence diagram and "cancel order" on a State diagram are one name."""
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", re.sub(r"\(.*\)$", "", label)).replace("_", " ")
+    return " ".join(words.lower().split())
+
+
 def naming_issues(diagrams):
     """diagrams: the latest version of each diagram, [{"id", "title", "version", "elements"}]. The same model item
-    (matched by model_item_id, never by name) with more than one label is one issue; two different items that happen
-    to share a name are not. Returns [{"model_item_id", "names": [{"label", "diagrams": [...]}]}]."""
-    by_item = {}
+    (matched by model_item_id, never by name) with more than one name is one issue; two different items that happen
+    to share a name are not. A diagram that shows one item as several labelled shapes (the states of an order, the
+    events of a process) shows its parts, not names for it, so it is left out of that item's comparison.
+    Returns [{"model_item_id", "names": [{"label", "diagrams": [...]}]}]."""
+    labels_on = {}  # item -> diagram id -> its labels there
     for d in diagrams:
         for e in d.get("elements") or []:
-            item = e.get("model_item_id")
-            if not item or not norm(e.get("label")):
+            item, label = e.get("model_item_id"), norm(e.get("label"))
+            if item and label:
+                labels_on.setdefault(item, {}).setdefault(d["id"], set()).add(label)
+    by_id = {d["id"]: d for d in diagrams}
+    out = []
+    for item, on in sorted(labels_on.items()):
+        names = {}  # comparison key -> {"label", "diagrams"}; the first label seen for a key is shown
+        for did, labels in on.items():
+            if len(labels) > 1:
                 continue
-            seen = by_item.setdefault(item, {}).setdefault(norm(e["label"]), [])
-            if not any(x["diagram_id"] == d["id"] for x in seen):
-                seen.append({"diagram_id": d["id"], "title": d["title"], "version": d.get("version")})
-    return [
-        {"model_item_id": item, "names": [{"label": label, "diagrams": where} for label, where in labels.items()]}
-        for item, labels in sorted(by_item.items()) if len(labels) > 1
-    ]
+            label = labels.pop()
+            d = by_id[did]
+            names.setdefault(_same_name(label), {"label": label, "diagrams": []})["diagrams"].append(
+                {"diagram_id": did, "title": d["title"], "version": d.get("version")})
+        if len(names) > 1:
+            out.append({"model_item_id": item, "names": list(names.values())})
+    return out
 
 
 def _replace_values(obj, old, new):
@@ -140,10 +156,11 @@ def _replace_svg(svg, old, new):
 def rename_in_diagram(diagram, model_item_id, new_name):
     """The diagram's fields with every element of this model item shown as new_name: the elements, the spec the
     layout and lines are read from, the diagram code Kroki draws exports from and the stored picture.
-    None when the diagram already uses that name everywhere."""
+    None when the diagram already uses that name, or shows the item as several differently named shapes."""
     new = norm(new_name)
-    old_labels = {norm(e["label"]) for e in diagram["elements"] if e.get("model_item_id") == model_item_id} - {new}
-    if not old_labels:
+    labels = {norm(e["label"]) for e in diagram["elements"] if e.get("model_item_id") == model_item_id}
+    old_labels = labels - {new}
+    if not old_labels or len(labels) > 1:  # several shapes of the item are its parts (see naming_issues): kept
         return None
     elements = [{**e, "label": new} if e.get("model_item_id") == model_item_id else e for e in diagram["elements"]]
     spec, source, svg = diagram.get("spec"), diagram.get("plantuml_source"), diagram.get("svg") or ""

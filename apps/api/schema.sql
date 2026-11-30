@@ -183,6 +183,7 @@ CREATE TABLE IF NOT EXISTS use_case_flows (
   use_case text NOT NULL,
   kind text NOT NULL, flow_text text NOT NULL,
   seq bigint GENERATED ALWAYS AS IDENTITY);
+ALTER TABLE use_case_flows ADD COLUMN IF NOT EXISTS at_step int; -- 0019
 CREATE INDEX IF NOT EXISTS use_case_flows_project_idx ON use_case_flows (project_id, seq);
 
 -- Test cases. number (TC-001...) is never reused within a project.

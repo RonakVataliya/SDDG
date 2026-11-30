@@ -2,11 +2,16 @@
 
 A use case is known by its name, so its flows stay when the diagram is drawn again or edited and the use case keeps
 its name. Flows of a use case the latest diagram no longer has are kept but not shown; they come back with the name.
+
+A description follows the lecture template: preconditions, a basic flow of numbered steps (one per line), alternate
+and exception flows that branch from one of those steps (at_step; their first line is the condition, the rest its
+steps) and postconditions. Each precondition and postcondition is a row of its own kind.
 """
 from core import db
 from core.crypto import encrypt
 
-FLOW_KINDS = ("basic", "alternate", "exception")
+FLOW_KINDS = ("basic", "alternate", "exception")  # the flows; each becomes a draft test case
+KINDS = (*FLOW_KINDS, "precondition", "postcondition")
 
 
 def use_cases(pid):
@@ -32,7 +37,7 @@ def use_cases(pid):
 
 
 def list_use_case_flows(pid):
-    return [{"id": r["id"], "use_case": r["use_case"], "kind": r["kind"], "text": r["flow_text"]}
+    return [{"id": r["id"], "use_case": r["use_case"], "kind": r["kind"], "text": r["flow_text"], "at_step": r["at_step"]}
             for r in db.many("SELECT * FROM use_case_flows WHERE project_id=%s ORDER BY seq", pid)]
 
 
@@ -40,15 +45,18 @@ def get_use_case_flow(pid, fid):
     return next((f for f in list_use_case_flows(pid) if f["id"] == fid), None)
 
 
-def add_use_case_flow(pid, use_case, kind, text):
+INSERT = "INSERT INTO use_case_flows(id, project_id, use_case, kind, flow_text, at_step) VALUES (%s,%s,%s,%s,%s,%s)"
+
+
+def add_use_case_flow(pid, use_case, kind, text, at_step=None):
     fid = db.uid("ucf")
-    db.run("INSERT INTO use_case_flows(id, project_id, use_case, kind, flow_text) VALUES (%s,%s,%s,%s,%s)",
-           fid, pid, encrypt(use_case), kind, encrypt(text))
+    db.run(INSERT, fid, pid, encrypt(use_case), kind, encrypt(text), at_step)
     return get_use_case_flow(pid, fid)
 
 
-def update_use_case_flow(pid, fid, kind, text):
-    db.run("UPDATE use_case_flows SET kind=%s, flow_text=%s WHERE project_id=%s AND id=%s", kind, encrypt(text), pid, fid)
+def update_use_case_flow(pid, fid, kind, text, at_step=None):
+    db.run("UPDATE use_case_flows SET kind=%s, flow_text=%s, at_step=%s WHERE project_id=%s AND id=%s",
+           kind, encrypt(text), at_step, pid, fid)
     return get_use_case_flow(pid, fid)
 
 
@@ -62,5 +70,29 @@ def replace_use_case_flows(pid, use_case, flows):
     with db.pool.connection() as c:
         c.execute("DELETE FROM use_case_flows WHERE project_id=%s AND id = ANY(%s)", (pid, old))
         for f in flows:
-            c.execute("INSERT INTO use_case_flows(id, project_id, use_case, kind, flow_text) VALUES (%s,%s,%s,%s,%s)",
-                      (db.uid("ucf"), pid, encrypt(use_case), f["kind"], encrypt(f["text"])))
+            c.execute(INSERT, (db.uid("ucf"), pid, encrypt(use_case), f["kind"], encrypt(f["text"]), f.get("at_step")))
+
+
+def lines(text):
+    """A flow's non-blank lines; a flow whose text is only blanks is one empty line, so its condition is ""."""
+    return [x.strip() for x in text.split("\n") if x.strip()] or [""]
+
+
+def numbered(flows):
+    """A use case's flows in the lecture form: {"pre", "post": [text], "steps": [(n, text)], "branches": [{label,
+    kind, condition, steps: [(label, text)]}]}. Branches are lettered per step in order, alternate before exception
+    ("4.a", "4.b", "4.a.1"); one with no step branches anywhere ("*.a")."""
+    of = lambda k: [f for f in flows if f["kind"] == k]  # noqa: E731
+    letters = {}
+    branches = []
+    for f in of("alternate") + of("exception"):
+        at = f.get("at_step")
+        at = str(at) if at else "*"
+        letters[at] = letters.get(at, 0) + 1
+        label = f"{at}.{chr(96 + letters[at])}"
+        first, *rest = lines(f["text"])
+        branches.append({"label": label, "kind": f["kind"], "condition": first,
+                         "steps": [(f"{label}.{n}", t) for n, t in enumerate(rest, 1)]})
+    return {"pre": [f["text"] for f in of("precondition")], "post": [f["text"] for f in of("postcondition")],
+            "steps": [(n, t) for n, t in enumerate(lines("\n".join(f["text"] for f in of("basic"))), 1) if t],
+            "branches": branches}

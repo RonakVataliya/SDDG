@@ -17,7 +17,7 @@ import tests_integration  # noqa: E402
 from core import db  # noqa: E402
 from core import testing_db as tdb  # noqa: E402
 from core.crypto import PREFIX  # noqa: E402
-from core.use_cases import use_cases  # noqa: E402
+from core.use_cases import numbered, use_cases  # noqa: E402
 from main import app  # noqa: E402
 from tests_testing import DESIGNS, ENGINE  # noqa: E402
 
@@ -36,8 +36,11 @@ class FakeAI(tests_integration.FakeAIClient):
                 return integrated.httpx.Response(503, json={'detail': 'AI service is not available.'},
                                                  request=integrated.httpx.Request('POST', url))
             return tests_integration.FakeResponse({'use_cases': [
-                {'name': u['name'], 'flows': [{'kind': 'basic', 'text': f"{u['name']} goes well."},
-                                              {'kind': 'exception', 'text': 'The server is down.'}]}
+                {'name': u['name'], 'flows': [
+                    {'kind': 'precondition', 'text': 'The till is open.', 'at_step': None},
+                    {'kind': 'basic', 'text': f"{u['name']} starts.\n{u['name']} goes well.", 'at_step': None},
+                    {'kind': 'exception', 'text': 'The server is down.\nThe sale is kept.', 'at_step': 2},
+                    {'kind': 'postcondition', 'text': 'The sale is recorded.', 'at_step': None}]}
                 for u in body['use_cases']], 'errors': [], 'metadata': {}})
         if url.endswith('/tests/criteria'):
             return tests_integration.FakeResponse({'requirements': [
@@ -94,8 +97,9 @@ def check(c):
     view = c.get(u, headers=H).json()
     assert view['job']['status'] == 'succeeded'
     sale, deliver = view['use_cases']
-    assert [(f['kind'], f['text']) for f in sale['flows']] == [('basic', 'Handle sale goes well.'),
-                                                               ('exception', 'The server is down.')]
+    assert [(f['kind'], f['text'], f['at_step']) for f in sale['flows']] == [
+        ('precondition', 'The till is open.', None), ('basic', 'Handle sale starts.\nHandle sale goes well.', None),
+        ('exception', 'The server is down.\nThe sale is kept.', 2), ('postcondition', 'The sale is recorded.', None)]
     assert deliver['flows'] == []  # not chosen
     assert db.one('SELECT use_case, flow_text FROM use_case_flows WHERE id=%s', sale['flows'][0]['id'])  # decrypted read
     with psycopg.connect(os.environ['DATABASE_URL'], prepare_threshold=None) as conn:
@@ -108,8 +112,9 @@ def check(c):
     r = c.post(f'{u}/flows', headers=H, json={'use_case': 'Deliver item', 'kind': 'alternate', 'text': ' No address. '})
     assert r.status_code == 201 and r.json()['use_cases'][1]['flows'][0]['text'] == 'No address.', r.text
     fid = r.json()['use_cases'][1]['flows'][0]['id']
-    edited = c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': 'Courier lost it.'}).json()
-    assert edited['use_cases'][1]['flows'][0] | {'id': fid} == {'id': fid, 'kind': 'exception', 'text': 'Courier lost it.'}
+    edited = c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': 'Courier lost it.', 'at_step': 3}).json()
+    assert edited['use_cases'][1]['flows'][0] == {'id': fid, 'kind': 'exception', 'text': 'Courier lost it.', 'at_step': 3}
+    assert c.patch(f'{u}/flows/{fid}', headers=H, json={'kind': 'exception', 'text': 'x', 'at_step': 0}).status_code == 422
     assert c.patch(f'{u}/flows/ucf_nope', headers=H, json={'kind': 'basic', 'text': 'x'}).status_code == 404
     assert c.delete(f'{u}/flows/{fid}', headers=H).json()['use_cases'][1]['flows'] == []
     assert c.delete(f'{u}/flows/{fid}', headers=H).status_code == 404
@@ -118,11 +123,12 @@ def check(c):
     t = f'{API}/projects/{pid}/tests'
     assert c.post(f'{t}/criteria-jobs', headers=H, json={'statement_ids': [r1]}).status_code == 202
     titles = [d['title'] for d in c.get(f'{t}/requirements/{r1}', headers=H).json()['drafts']]
-    assert 'Basic flow: Handle sale: Handle sale goes well.' in titles
-    assert 'Exception: Handle sale: The server is down.' in titles
+    # Basic: the use case; a branch: its condition. Pre- and postconditions are no flows, so no cases.
+    assert 'Basic flow: Handle sale' in titles and 'Exception: Handle sale: The server is down.' in titles
+    assert not any('till' in x or 'recorded' in x for x in titles), titles
     r = c.post(f'{u}/flows', headers=H, json={'use_case': 'Deliver item', 'kind': 'basic', 'text': 'Parcel arrives.'})
     titles = [d['title'] for d in c.get(f'{t}/requirements/{r1}', headers=H).json()['drafts']]
-    assert 'Basic flow: Deliver item: Parcel arrives.' in titles
+    assert 'Basic flow: Deliver item' in titles
     assert tdb.get_flows(pid, r2) == []  # R-002 is no use case's first requirement
 
     # The draft rebuild fails: the flow is still saved, with a warning.
@@ -150,16 +156,29 @@ def check(c):
 
     # The report lists the use case descriptions.
     page = c.get(f'{API}/projects/{pid}/report.html', headers=H).text
-    assert 'Use case descriptions' in page and 'Handle sale goes well.' in page and 'Actors</th><td>Cashier' in page
+    assert 'Use case descriptions' in page and 'Actors</th><td>Cashier' in page
+    assert '<li><b>2</b> Handle sale goes well.</li>' in page and '<li><b>2.a</b> The server is down.</li>' in page
+    assert '<li><b>2.a.1</b> The sale is kept.</li>' in page and 'Preconditions</th><td><ol><li>The till is open.' in page
 
 
 BOOKING = 'Customers pay for their orders at the till.'
+
+
+def check_numbered():
+    """The lecture numbering: steps 1, 2; branches lettered per step, alternates first; no step is "*"."""
+    d = numbered([{'kind': 'alternate', 'text': 'A', 'at_step': 1}, {'kind': 'exception', 'text': 'B\nb1', 'at_step': 1},
+                  {'kind': 'alternate', 'text': ' ', 'at_step': None}, {'kind': 'basic', 'text': 'one\n\ntwo'}])
+    assert d['steps'] == [(1, 'one'), (2, 'two')]
+    assert [(b['label'], b['condition'], b['steps']) for b in d['branches']] == [
+        ('1.a', 'A', []), ('*.a', '', []), ('1.b', 'B', [('1.b.1', 'b1')])]
+    assert numbered([]) == {'pre': [], 'post': [], 'steps': [], 'branches': []}
 
 
 def main():
     original = integrated.httpx.AsyncClient
     integrated.httpx.AsyncClient = FakeAI
     try:
+        check_numbered()
         with TestClient(app) as client:
             check(client)
         print('use case flows integration test passed')

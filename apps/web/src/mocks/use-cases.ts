@@ -1,6 +1,6 @@
 /**
  * MOCK ONLY. Use case descriptions (Analysis stage): the same routes and messages as apps/api/routers/use_cases.py,
- * backed by the in-browser mock database. The "AI" writes one basic and one exception flow per use case.
+ * backed by the in-browser mock database. The "AI" writes a short description in the lecture form per use case.
  */
 import { http, HttpResponse, type HttpResponseResolver } from 'msw'
 import type { FlowKind, UseCase } from '@/api/client'
@@ -35,7 +35,7 @@ function view(pid: string) {
   const flows = flowsOf(pid)
   const job = getDb().jobs.filter((j) => j.project_id === pid && j.kind === 'use_case_flows').at(-1)
   return {
-    use_cases: useCases(pid).map((u) => ({ ...u, flows: flows.filter((f) => f.use_case === u.name).map(({ id, kind, text }) => ({ id, kind, text })) })),
+    use_cases: useCases(pid).map((u) => ({ ...u, flows: flows.filter((f) => f.use_case === u.name).map(({ id, kind, text, at_step = null }) => ({ id, kind, text, at_step })) })),
     job: job ? publicJob(advance(job)) : null,
     warning: null,
   }
@@ -45,10 +45,14 @@ function applyFlows(job: JobRow) {
   const names = JSON.parse(job.payload ?? '[]') as string[]
   const db = getDb().useCaseFlows!
   db[job.project_id] = flowsOf(job.project_id).filter((f) => !names.includes(f.use_case))
+  const row = (use_case: string, kind: FlowKind, text: string, at_step: number | null = null) => ({ id: uid('ucf'), use_case, kind, text, at_step })
   for (const name of names)
     db[job.project_id].push(
-      { id: uid('ucf'), use_case: name, kind: 'basic', text: `The actor completes ${name.toLowerCase()} and sees it confirmed.` },
-      { id: uid('ucf'), use_case: name, kind: 'exception', text: 'The system cannot save the change; nothing is kept and the actor is asked to try again.' },
+      row(name, 'precondition', 'The actor is logged in.'),
+      row(name, 'basic', `The actor opens ${name.toLowerCase()}.\nThe system shows the form.\nThe actor fills in the details and submits.\nThe system checks the details.\nThe system saves it and confirms.`),
+      row(name, 'alternate', 'The actor cancels.\nThe system discards the form.', 3),
+      row(name, 'exception', 'The details are not valid.\nThe system says what is wrong.\nBack to step 3.', 4),
+      row(name, 'postcondition', `${name} is recorded.`),
     )
   job.progress.label = 'Flows ready'
 }
@@ -84,9 +88,9 @@ export function useCaseHandlers({ u, authed, ownedProject, fail, notFound }: Hel
       authed(async ({ email, params, request }) => {
         const p = ownedProject(email, params.project_id)
         if (!p) return notFound()
-        const body = (await request.json()) as { use_case: string; kind: FlowKind; text: string }
+        const body = (await request.json()) as { use_case: string; kind: FlowKind; text: string; at_step?: number | null }
         if (!useCases(p.id).some((x) => x.name === body.use_case)) return fail(422, 'That use case is not in the latest Use Case diagram.')
-        flowsOf(p.id).push({ id: uid('ucf'), use_case: body.use_case, kind: body.kind, text: body.text.trim() })
+        flowsOf(p.id).push({ id: uid('ucf'), use_case: body.use_case, kind: body.kind, text: body.text.trim(), at_step: body.at_step ?? null })
         save()
         return HttpResponse.json(view(p.id), { status: 201 })
       }),
@@ -97,8 +101,8 @@ export function useCaseHandlers({ u, authed, ownedProject, fail, notFound }: Hel
         const p = ownedProject(email, params.project_id)
         const f = p && flow(p.id, params.flow_id)
         if (!f) return notFound()
-        const body = (await request.json()) as { kind: FlowKind; text: string }
-        Object.assign(f, { kind: body.kind, text: body.text.trim() })
+        const body = (await request.json()) as { kind: FlowKind; text: string; at_step?: number | null }
+        Object.assign(f, { kind: body.kind, text: body.text.trim(), at_step: body.at_step ?? null })
         save()
         return HttpResponse.json(view(p.id))
       }),

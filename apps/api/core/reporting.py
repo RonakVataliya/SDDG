@@ -5,6 +5,7 @@ import html
 import re
 
 from core import db
+from core.use_cases import numbered
 
 
 def slugify(text: str) -> str:
@@ -101,6 +102,7 @@ tr { break-inside: avoid; } thead { display: table-header-group; }
 table.kv th { width: 42mm; background: #eef2f8; color: #13223f; }
 table.uc th { width: 36mm; background: #eef2f8; color: #13223f; }
 table.uc { margin-bottom: 6mm; } ol, ul { margin: 0 0 0 5mm; padding: 0; } li { margin: 0 0 .6mm; }
+ul.steps { list-style: none; margin: 0; }
 /* Cover */
 .cover { min-height: 255mm; display: flex; flex-direction: column; break-after: page; }
 .cover .band { background: #13223f; color: #fff; padding: 9mm 10mm; border-radius: 1.5mm; margin-top: 30mm; }
@@ -137,7 +139,6 @@ def _when(t):
 STYLE_LABELS = {"client_server": "Client/server", "three_tier": "Three-tier", "four_tier": "Four-tier",
                 "peer_to_peer": "Peer-to-peer", "repository": "Repository", "mvc": "Model/View/Controller",
                 "pipes_and_filters": "Pipes and filters"}
-FLOW_LABELS = {"basic": "Basic", "alternate": "Alternate", "exception": "Exception"}
 RESULTS = {"pass": "Passed", "fail": "Failed", "blocked": "Blocked", "skipped": "Skipped"}
 RESULT_CLASS = {"pass": "ok", "fail": "warn", "blocked": "flag"}
 LABELS = {"functional": "Functional", "non_functional": "Non-functional", "constraint": "Constraint",
@@ -250,6 +251,12 @@ def _ol(e, items):
     return Raw("<ol>" + "".join(f"<li>{e(i)}</li>" for i in items) + "</ol>") if items else Raw('<span class="muted">None</span>')
 
 
+def _steps(e, items):
+    """Numbered steps with their own labels (1, 4.a, 4.a.1), as in the lecture's linear sequences."""
+    return Raw('<ul class="steps">' + "".join(f"<li><b>{e(str(k))}</b> {e(t)}</li>" for k, t in items) + "</ul>") \
+        if items else Raw('<span class="muted">None</span>')
+
+
 def _status(r):
     return "" if r["status"] == "confirmed" else " (draft)"
 
@@ -302,7 +309,7 @@ def design_html(e, refs, use_cases, sections, diagrams=(), doc=None):
                         + e("; ".join(c.get("pair") or f'{c["a"]} vs. {c["b"]}' for c in open_conflicts)) + ".</div>")
     if decomposition:
         c = decomposition["content"]
-        style = STYLE_LABELS.get(c.get("style"), "not chosen")
+        style = STYLE_LABELS.get(c.get("style"), "Three-tier")  # as the editor shows a save with none
         layers = sorted({s["layer"] for s in c["subsystems"]})
         doc.h3(f"Software architecture{_status(decomposition)}")
         doc.kv((("Architectural style", style),
@@ -498,13 +505,16 @@ def report_html(project, cov, diagrams, open_flags, today, use_cases=(), section
     if not use_cases:
         doc.p("No Use Case diagram yet.", "empty")
     for n, u in enumerate(use_cases, 1):
-        flows = {k: [f["text"] for f in u["flows"] if f["kind"] == k] for k in FLOW_LABELS}
+        d = numbered(u["flows"])
+        branches = lambda kind: _steps(e, [x for b in d["branches"] if b["kind"] == kind  # noqa: E731
+                                           for x in [(b["label"], b["condition"]), *b["steps"]]])
         doc.raw('<div class="keep">')
         doc.h4(f"UC-{n:02d} {u['name']}")
         doc.kv((("Use case", u["name"]), ("Actors", ", ".join(u["actors"]) or "–"),
                 ("Requirements", Raw(f'<span class="ref">{e(cite(u["statement_ids"]) or "–")}</span>')),
-                ("Basic flow", _ol(e, flows["basic"])), ("Alternate flows", _ol(e, flows["alternate"])),
-                ("Exception flows", _ol(e, flows["exception"]))), cls="kv uc")
+                ("Preconditions", _ol(e, d["pre"])), ("Basic flow", _steps(e, d["steps"])),
+                ("Alternate flows", branches("alternate")), ("Exception flows", branches("exception")),
+                ("Postconditions", _ol(e, d["post"]))), cls="kv uc")
         doc.raw("</div>")
 
     # 4 Analysis model ----------------------------------------------------------------------------------------------

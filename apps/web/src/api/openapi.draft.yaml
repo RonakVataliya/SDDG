@@ -1480,13 +1480,15 @@ components:
         kind: { $ref: '#/components/schemas/FlowKind' }
         text: { type: string, description: 'For test design: "<use case>: <flow>", from the use cases whose first requirement this is' }
     FlowKind: { type: string, enum: [basic, alternate, exception] }
+    UseCaseFlowKind: { type: string, enum: [basic, alternate, exception, precondition, postcondition] }
     UseCaseFlow:
       type: object
-      required: [id, kind, text]
+      required: [id, kind, text, at_step]
       properties:
         id: { type: string }
-        kind: { $ref: '#/components/schemas/FlowKind' }
-        text: { type: string }
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, description: "Basic: its steps, one per line. Alternate or exception: the condition, then its steps, one per line. Pre- or postcondition: one." }
+        at_step: { type: [integer, 'null'], description: The basic-flow step an alternate or exception flow starts from; null for any step }
     UseCase:
       type: object
       required: [name, actors, statement_ids, flows]
@@ -1510,14 +1512,16 @@ components:
       required: [use_case, kind, text]
       properties:
         use_case: { type: string, minLength: 1, maxLength: 200 }
-        kind: { $ref: '#/components/schemas/FlowKind' }
-        text: { type: string, minLength: 1, maxLength: 500 }
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        at_step: { type: [integer, 'null'], minimum: 1, maximum: 99 }
     UseCaseFlowUpdate:
       type: object
       required: [kind, text]
       properties:
-        kind: { $ref: '#/components/schemas/FlowKind' }
-        text: { type: string, minLength: 1, maxLength: 500 }
+        kind: { $ref: '#/components/schemas/UseCaseFlowKind' }
+        text: { type: string, minLength: 1, maxLength: 2000 }
+        at_step: { type: [integer, 'null'], minimum: 1, maximum: 99 }
     ObjectDesign:
       type: object
       required: [nodes, links, reuse]

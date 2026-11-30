@@ -197,7 +197,8 @@ def _uncited_subsystems(content):
 async def _draft_decomposition(ai, statements, model):
     result = await ai.post("/design/decompose", {
         "requirements": [{"id": s["id"], "ref": s["ref"], "text": s["text"]} for s in statements], "model": model})
-    return {"architecture": result["architecture"], "style": None, "subsystems": result["subsystems"]}
+    # The draft is always layered as three tiers (the prompt asks for it), so that is its style.
+    return {"architecture": result["architecture"], "style": "three_tier", "subsystems": result["subsystems"]}
 
 
 async def _store_package_diagram(pid, section):

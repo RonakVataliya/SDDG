@@ -92,7 +92,7 @@ export type MockDb = {
   documents: Record<string, ProjectDocument[]>
   flags: Record<string, FlagRow[]>
   /** Use case descriptions (Analysis stage), per project: flows by use case name. */
-  useCaseFlows?: Record<string, { id: string; use_case: string; kind: FlowKind; text: string }[]>
+  useCaseFlows?: Record<string, { id: string; use_case: string; kind: FlowKind; text: string; at_step?: number | null }[]>
 }
 
 const KEY = 'sddg.mock.db'

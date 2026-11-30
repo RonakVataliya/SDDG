@@ -1,4 +1,5 @@
-"""Use case descriptions (Analysis stage): basic, alternate and exception flows per use case.
+"""Use case descriptions (Analysis stage): preconditions, basic, alternate and exception flows and postconditions per
+use case (see core/use_cases.py for the form).
 
   GET    /projects/{id}/use-cases                 the latest Use Case diagram's use cases with their flows
   POST   /projects/{id}/use-cases/flow-jobs       AI: flows for the chosen use cases (5 per call), replacing theirs
@@ -29,18 +30,17 @@ from routers.testing_design import BUSY, consent_required, one_call_tokens, rebu
 router = APIRouter()
 logger = logging.getLogger("sddg.use_cases")
 AI_BATCH = 5  # the AI service takes at most 5 use cases per call
-Kind = Literal["basic", "alternate", "exception"]
-
-
-class FlowCreate(BaseModel):
-    use_case: str = Field(min_length=1, max_length=200)
-    kind: Kind
-    text: str = Field(min_length=1, max_length=500)
+Kind = Literal["basic", "alternate", "exception", "precondition", "postcondition"]
 
 
 class FlowUpdate(BaseModel):
     kind: Kind
-    text: str = Field(min_length=1, max_length=500)
+    text: str = Field(min_length=1, max_length=2000)  # steps one per line; a branch's first line is its condition
+    at_step: int | None = Field(default=None, ge=1, le=99)  # the basic-flow step a branch starts from
+
+
+class FlowCreate(FlowUpdate):
+    use_case: str = Field(min_length=1, max_length=200)
 
 
 class FlowJobCreate(BaseModel):
@@ -49,7 +49,7 @@ class FlowJobCreate(BaseModel):
 
 def view(pid, warning=None):
     flows = list_use_case_flows(pid)
-    return {"use_cases": [u | {"flows": [{k: f[k] for k in ("id", "kind", "text")} for f in flows
+    return {"use_cases": [u | {"flows": [{k: f[k] for k in ("id", "kind", "text", "at_step")} for f in flows
                                          if f["use_case"] == u["name"]]} for u in use_cases(pid)],
             "job": ddb.latest_job(pid, "use_case_flows"), "warning": warning}
 
@@ -135,7 +135,7 @@ async def add_flow(project_id: str, body: FlowCreate, user: User = Depends(get_c
     require_project(project_id, user, need="edit")
     if body.use_case not in {u["name"] for u in use_cases(project_id)}:
         raise HTTPException(422, "That use case is not in the latest Use Case diagram.")
-    add_use_case_flow(project_id, body.use_case, body.kind, body.text.strip())
+    add_use_case_flow(project_id, body.use_case, body.kind, body.text.strip(), body.at_step)
     return await saved(project_id, body.use_case)
 
 
@@ -143,7 +143,7 @@ async def add_flow(project_id: str, body: FlowCreate, user: User = Depends(get_c
 async def update_flow(project_id: str, flow_id: str, body: FlowUpdate, user: User = Depends(get_current_user)):
     require_project(project_id, user, need="edit")
     flow = _flow(project_id, flow_id)
-    update_use_case_flow(project_id, flow_id, body.kind, body.text.strip())
+    update_use_case_flow(project_id, flow_id, body.kind, body.text.strip(), body.at_step)
     return await saved(project_id, flow["use_case"])
 
 

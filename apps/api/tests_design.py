@@ -554,7 +554,7 @@ def check_object_design(c):
     out = ''.join(reporting.design_html(str, {}, [], {
         'decomposition': {'status': 'confirmed', 'derived': None, 'content': {'architecture': 'open', 'subsystems': []}},
         'object_design': {'status': 'draft', 'content': {'nodes': [], 'links': [], 'reuse': []}}}))
-    assert 'Reuse' not in out and 'Communication links' not in out and '(draft)' in out and 'not chosen' in out
+    assert 'Reuse' not in out and 'Communication links' not in out and '(draft)' in out and 'Architectural style</th><td>Three-tier' in out
     assert 'passes every heuristic check' in out
 
 

@@ -6,7 +6,7 @@ questions for up to 5 requirements. Equivalence classes, boundary values and dra
 plain-code engine computes them from the conditions (app/testgen/blackbox.py, POST /tests/derive).
 """
 from enum import Enum
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -95,7 +95,7 @@ class CriteriaResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Use case flows (POST /tests/use-case-flows): basic, alternate and exception flows per use case, for the Analysis stage.
+# Use case flows (POST /tests/use-case-flows): the use case descriptions of the Analysis stage.
 # ---------------------------------------------------------------------------------------------------------------------
 
 MAX_USE_CASES_PER_REQUEST = 5
@@ -111,13 +111,37 @@ class UseCaseFlowsRequest(BaseModel):
     use_cases: List[UseCaseInput] = Field(min_length=1, max_length=MAX_USE_CASES_PER_REQUEST)
 
 
-class UseCaseFlows(BaseModel):
+class Branch(BaseModel):
+    at_step: int = Field(description="The number of the basic-flow step where it starts")
+    condition: str = Field(description="What is different at that step, one short sentence")
+    steps: List[str] = Field(default_factory=list, description="What happens then, one short sentence each")
+
+
+class UseCaseDescription(BaseModel):
+    """What the LLM writes for one use case, in the lecture template."""
     name: str = Field(description="The use case name given in the input, exactly")
-    flows: List[Flow]
+    preconditions: List[str] = Field(default_factory=list)
+    basic_flow: List[str] = Field(default_factory=list, description="Numbered steps, one short sentence each")
+    alternate_flows: List[Branch] = Field(default_factory=list)
+    exception_flows: List[Branch] = Field(default_factory=list)
+    postconditions: List[str] = Field(default_factory=list)
 
 
 class UseCaseFlowsLLMOutput(BaseModel):
-    use_cases: List[UseCaseFlows]
+    use_cases: List[UseCaseDescription]
+
+
+class UseCaseFlow(BaseModel):
+    """One stored row: the basic flow's steps one per line; a branch's condition, then its steps, one per line; or
+    one precondition or postcondition."""
+    kind: Literal["basic", "alternate", "exception", "precondition", "postcondition"]
+    text: str
+    at_step: Optional[int] = None
+
+
+class UseCaseFlows(BaseModel):
+    name: str
+    flows: List[UseCaseFlow]
 
 
 class UseCaseFlowsResult(BaseModel):

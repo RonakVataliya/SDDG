@@ -73,7 +73,8 @@ def designed(client):
     pid = client.post(f"{API}/projects", headers=H, json={"name": "Tests coverage"}).json()["id"]
     r1, r2 = db.insert_statements(pid, [{"text": tests_testing.BOOKING}, {"text": tests_testing.SLOW}])
     tests_testing.use_case(pid, "Book appointment", [r1, r2], [("basic", "The booking is confirmed."),
-                                                               ("alternate", "The slot is taken.")])
+                                                               ("alternate", "The slot is taken.\nPick another slot."),
+                                                               ("precondition", "The patient is registered.")])
     client.post(f"{API}/me/consent", headers=H, json={"policy_version": integrated.POLICY_VERSION})
     job = client.post(f"{API}/projects/{pid}/tests/criteria-jobs", headers=H, json={"statement_ids": [r1, r2]}).json()
     assert client.get(f"{API}/jobs/{job['id']}", headers=H).json()["status"] == "succeeded"
@@ -228,9 +229,9 @@ def test_storage_helpers(client, designed):
     pid, r1, r2 = designed["pid"], designed["r1"], designed["r2"]
     assert tdb.get_statement(pid, r1)["text"] == tests_testing.BOOKING
     assert tdb.get_statement(pid, "st_missing") is None
-    # Flows come from the use cases whose first requirement this is, named after the use case.
-    assert [f["text"] for f in tdb.get_flows(pid, r1)] == ["Book appointment: The booking is confirmed.",
-                                                          "Book appointment: The slot is taken."]
+    # Flows come from the use cases whose first requirement this is, named after the use case (and a branch's
+    # condition); a precondition is no flow.
+    assert [f["text"] for f in tdb.get_flows(pid, r1)] == ["Book appointment", "Book appointment: The slot is taken."]
     assert tdb.get_flows(pid, r2) == []
 
     # A second question for a requirement with an open one updates it instead of adding another.

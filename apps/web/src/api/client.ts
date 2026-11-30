@@ -78,7 +78,7 @@ export type ObjectDesignDerived = Schemas['ObjectDesignDerived']
 // Use case descriptions (Analysis stage)
 export type UseCase = Schemas['UseCase']
 export type UseCaseList = Schemas['UseCaseList']
-export type FlowKind = Schemas['FlowKind']
+export type FlowKind = Schemas['UseCaseFlowKind']
 
 const authMiddleware: Middleware = {
   async onRequest({ request }) {

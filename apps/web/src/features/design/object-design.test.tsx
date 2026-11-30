@@ -84,16 +84,9 @@ describe('Design workflow', () => {
 
     expect((await call('POST', '/design/goals/confirm')).status).toBe(200) // saving the goals made them a draft again
     expect((await call('PUT', '/design/decomposition', { content: { architecture: 'closed', subsystems: SUBSYSTEMS } })).status).toBe(200)
-    const again = renderApp('/projects/pr_1/design?tab=decomposition')
-    await user.selectOptions(await screen.findByLabelText('Architectural style'), 'three_tier')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(async () => expect((await sections())[1].content.style).toBe('three_tier'))
-    again.unmount()
     renderApp('/projects/pr_1/design?tab=decomposition')
-    await waitFor(() => expect(screen.getByLabelText('Architectural style')).toHaveValue('three_tier'))
-    await user.selectOptions(screen.getByLabelText('Architectural style'), '')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(async () => expect((await sections())[1].content.style).toBeNull())
+    expect(await screen.findByText('Architectural style: Three-tier.')).toBeInTheDocument() // saved without a style
+    expect(screen.queryByLabelText('Architectural style')).not.toBeInTheDocument()
   })
 
   it('locks Object design until the decomposition is confirmed', async () => {

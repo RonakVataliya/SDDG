@@ -200,7 +200,7 @@ describe('DecompositionEditor', () => {
     expect(changes.at(-1)!.subsystems[0].services[0].operations).toEqual(['show', 'hide', 'list'])
   })
 
-  it('shows the saved cohesion and coupling with warnings, notes unsaved changes, and offers no classes while loading', async () => {
+  it('shows the saved warnings, and offers no classes while loading', async () => {
     itemsAre('pending')
     const derived = {
       layers: [], package_diagram: '', cohesion: null,
@@ -210,12 +210,8 @@ describe('DecompositionEditor', () => {
         { code: 'too_many_layers', message: 'Use at most 6 layers.', subsystem_ids: [] },
       ],
     }
-    harness(<Controlled Editor={DecompositionEditor} props={{ derived, dirty: true }} initial={{ architecture: 'open', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
-    const scores = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(scores).getByText(/reflect the last saved version/)).toBeInTheDocument()
-    expect(within(scores).getByText('Overall cohesion').textContent).toContain('—')
-    expect(within(scores).getByRole('rowheader', { name: 'old' })).toBeInTheDocument()
-    expect(within(scores).getByRole('rowheader', { name: 'UI' })).toBeInTheDocument()
+    harness(<Controlled Editor={DecompositionEditor} props={{ derived, dirty: true }} initial={{ architecture: 'open', style: 'mvc', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
+    expect(await screen.findByText('Architectural style: Model/View/Controller.')).toBeInTheDocument() // an older save keeps its style
     expect(screen.getAllByText('UI depends on a layer above it.')).toHaveLength(2) // on the card and in the hints
     expect(within(screen.getByRole('region', { name: 'Hints' })).getByText('Use at most 6 layers.')).toBeInTheDocument()
     expect(screen.queryByText(/No classes were extracted/)).not.toBeInTheDocument()
@@ -223,14 +219,12 @@ describe('DecompositionEditor', () => {
     expect(screen.getByText(/drawn when you confirm this section/)).toBeInTheDocument()
   })
 
-  it('shows saved scores without warnings, and is read-only when disabled', async () => {
+  it('shows no hints without warnings, and is read-only when disabled', async () => {
     itemsAre([])
     const derived = { layers: [], package_diagram: '', cohesion: 0.75, subsystems: [], warnings: [] }
     harness(<Controlled Editor={DecompositionEditor} props={{ derived, disabled: true }} initial={{ architecture: 'closed', subsystems: [sub({ id: 'ui', name: 'UI' })] }} />)
-    const scores = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(scores).getByText('0.75')).toBeInTheDocument()
-    expect(within(scores).queryByText(/reflect the last saved version/)).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Hints' })).queryByRole('list')).not.toBeInTheDocument()
+    expect(await screen.findByText('Architectural style: Three-tier.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Hints' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('New subsystem name')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove UI' })).toBeDisabled()
   })

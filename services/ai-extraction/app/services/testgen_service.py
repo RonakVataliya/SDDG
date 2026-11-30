@@ -24,6 +24,7 @@ from app.schemas.testgen import (
     StepsLLMOutput,
     StepsRequest,
     StepsResult,
+    UseCaseFlow,
     UseCaseFlows,
     UseCaseFlowsLLMOutput,
     UseCaseFlowsRequest,
@@ -199,7 +200,24 @@ def run_steps(request: StepsRequest) -> StepsResult:
 # Use case flows: basic, alternate and exception flows for up to 5 use cases in one LLM call (the Analysis stage).
 # ---------------------------------------------------------------------------------------------------------------------
 
-FLOW_LIMITS = {"basic": 1, "alternate": 2, "exception": 1}
+LIMITS = {"preconditions": 3, "basic_flow": 12, "alternate_flows": 2, "exception_flows": 1, "postconditions": 3}
+
+
+def _texts(items, limit):
+    return [t for t in (i.strip() for i in items) if t][:limit]
+
+
+def _flows(u):
+    """One use case's description as the rows the API stores (see UseCaseFlow); a branch from a step the basic flow
+    does not have starts at no particular step."""
+    steps = _texts(u.basic_flow, LIMITS["basic_flow"])
+    rows = [UseCaseFlow(kind="precondition", text=t) for t in _texts(u.preconditions, LIMITS["preconditions"])]
+    rows += [UseCaseFlow(kind="basic", text="\n".join(steps))] if steps else []
+    for kind in ("alternate", "exception"):
+        branches = [b for b in getattr(u, f"{kind}_flows") if b.condition.strip()][:LIMITS[f"{kind}_flows"]]
+        rows += [UseCaseFlow(kind=kind, text="\n".join([b.condition.strip(), *_texts(b.steps, LIMITS["basic_flow"])]),
+                             at_step=b.at_step if 1 <= b.at_step <= len(steps) else None) for b in branches]
+    return rows + [UseCaseFlow(kind="postcondition", text=t) for t in _texts(u.postconditions, LIMITS["postconditions"])]
 
 
 def run_use_case_flows(request: UseCaseFlowsRequest) -> UseCaseFlowsResult:
@@ -213,15 +231,10 @@ def run_use_case_flows(request: UseCaseFlowsRequest) -> UseCaseFlowsResult:
         if u.name not in wanted:
             errors.append(f"dropped flows for unknown use case {u.name}")
             continue
-        kept, count = [], dict.fromkeys(FLOW_LIMITS, 0)
-        for f in u.flows:
-            text = f.text.strip()
-            if text and count[f.kind.value] < FLOW_LIMITS[f.kind.value]:
-                count[f.kind.value] += 1
-                kept.append(f.model_copy(update={"text": text}))
-        if not count["basic"]:
+        flows = _flows(u)
+        if not any(f.kind == "basic" for f in flows):
             errors.append(f"{u.name}: no basic flow returned")
-        by_name.setdefault(u.name, UseCaseFlows(name=u.name, flows=kept))
+        by_name.setdefault(u.name, UseCaseFlows(name=u.name, flows=flows))
     errors += [f"{n}: no flows returned" for n in wanted if n not in by_name]
     return UseCaseFlowsResult(
         use_cases=[by_name[n] for n in wanted if n in by_name],

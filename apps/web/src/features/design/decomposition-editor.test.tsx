@@ -174,18 +174,12 @@ describe('Subsystem decomposition', () => {
     expect(list).toContainEqual(expect.objectContaining({ type: 'package', title: 'Library system · Package' }))
   })
 
-  it('shows cohesion and coupling from the saved derived values, a dash when there is none', async () => {
+  it('states the three-tier style instead of offering a choice, and has no cohesion table', async () => {
     await seedDecomposition({ subsystems: THREE })
-    const row = (getDb().design as Record<string, Record<string, { derived: Record<string, unknown> }>>).pr_1.decomposition
-    row.derived.cohesion = 0.42
-    row.derived.subsystems = [{ id: 'ui', cohesion: null, coupling: 1 }, { id: 'logic', cohesion: 0.67, coupling: 2 }, { id: 'store', cohesion: 1, coupling: 3 }]
-    save()
     renderApp('/projects/pr_1/design?tab=decomposition')
-    const metrics = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(metrics).getByText('0.42')).toBeInTheDocument()
-    const cells = (name: string) => within(within(metrics).getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map((c) => c.textContent)
-    expect(cells('User interface')).toEqual(['—', '1'])
-    expect(cells('Lending')).toEqual(['0.67', '2'])
+    expect(await screen.findByText('Architectural style: Three-tier.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Architectural style')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Cohesion and coupling' })).not.toBeInTheDocument()
   })
 })
 

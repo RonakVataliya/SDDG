@@ -407,7 +407,7 @@ def check_review(c):
     # A use case lists a flow twice: the same test is listed once, and stays once (same number) after a condition edit.
     d = c.get(f'{t}/requirements/{ids[0]}', headers=H).json()
     titles = [x['title'] for x in d['drafts']]
-    assert titles.count('Basic flow: Book: The patient books a slot.') == 1 and len(titles) == len(set(titles)), titles
+    assert titles.count('Basic flow: Book') == 1 and len(titles) == len(set(titles)), titles
     flow = next(x for x in d['drafts'] if x['title'].startswith('Basic flow'))
     edited = c.patch(f'{t}/conditions/{d["conditions"][0]["id"]}', headers=H, json={'max': 5}).json()
     assert [x['number'] for x in edited['drafts'] if x['title'] == flow['title']] == [flow['number']]

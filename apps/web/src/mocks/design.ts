@@ -233,6 +233,7 @@ function draftDecomposition(ids: string[], pid: string): Content {
     ({ id, name, description, layer, services, classes: cls, depends_on, statement_ids })
   return {
     architecture: 'closed',
+    style: 'three_tier', // like the API's draft
     subsystems: [
       s('user-interface', 'User interface', 'Screens and forms the users work with.', 1, [{ name: 'Screens', operations: ['Show screen', 'Submit form'] }], [], ['application'], at(0)),
       s('application', 'Application logic', 'The rules behind each use case.', 2, [{ name: 'Lending', operations: cases.length ? cases.slice(0, 4) : ['Handle request'] }], classes.slice(0, half), ['storage'], at(0)),
