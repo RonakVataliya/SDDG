@@ -1,6 +1,6 @@
-/** The design stages of the workflow (Lectures 24-25) against the mock API: the six-stage strip, the System design
- *  additions (architectural style, goal trade-offs) and the Object design stage. */
-import { screen, waitFor, within } from '@testing-library/react'
+/** The Design stage of the workflow (Lectures 24-25) against the mock API: the five-stage strip, the system design
+ *  additions (architectural style, goal trade-offs) and the Object design section. */
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { env } from '@/lib/env'
@@ -40,38 +40,40 @@ describe('Design workflow', () => {
     } as unknown as typeof ResizeObserver
   })
 
-  it('shows six stages; later ones unlock as earlier ones are done, and the current one is marked', async () => {
+  it('shows five stages; later ones unlock as earlier ones are done, and the current one is marked', async () => {
     seedProject()
     const first = renderApp('/projects/pr_1/input')
     const rail = await steps()
     expect(within(rail).getAllByRole('listitem').map((li) => li.textContent).filter(Boolean)).toEqual([
-      '01Requirements', 'Analysis', 'System design', 'Object design', '05Test cases', '06Hand over',
+      '01Requirements', 'Analysis', 'Design', '04Test cases', '05Hand over',
     ])
     expect(stage(rail, 'Requirements')).toHaveAttribute('aria-current', 'page')
     expect(stage(rail, 'Requirements')).toHaveAttribute('href', '/projects/pr_1/input')
-    expect(screen.getByRole('link', { name: 'Review them' })).toHaveAttribute('href', '/projects/pr_1/review') // input and review link to each other
-    for (const locked of ['Analysis', 'System design', 'Object design']) expect(stage(rail, locked)).toHaveAttribute('aria-disabled')
+    expect(screen.getByRole('link', { name: /Review requirements/ })).toHaveAttribute('href', '/projects/pr_1/review') // the stage's own steps
+    for (const locked of ['Analysis', 'Design']) expect(stage(rail, locked)).toHaveAttribute('aria-disabled')
     const areas = screen.getByRole('navigation', { name: 'Project areas' })
     expect(within(areas).queryByRole('link', { name: 'Tests' })).not.toBeInTheDocument()
     expect(within(areas).getByRole('link', { name: 'Backlog' })).toBeInTheDocument()
     first.unmount()
   })
 
-  it('marks the design stages done once confirmed', async () => {
+  it('marks Design done once object design is confirmed; the old Object design address opens its tab', async () => {
     await seedSystemDesign()
-    renderApp('/projects/pr_1/object-design')
+    const { router } = renderApp('/projects/pr_1/object-design')
     const rail = await steps()
-    await waitFor(() => expect(within(stage(rail, 'System design')).getByLabelText('Done')).toBeInTheDocument())
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=object_design'))
+    expect(router.state.location.pathname).toBe('/projects/pr_1/design')
+    expect(stage(rail, 'Design')).toHaveAttribute('aria-current', 'page')
+    expect(stage(rail, 'Design')).toHaveAttribute('href', '/projects/pr_1/design')
     expect(within(stage(rail, 'Requirements')).getByLabelText('Done')).toBeInTheDocument()
-    expect(stage(rail, 'Object design')).toHaveAttribute('aria-current', 'page')
-    expect(stage(rail, 'Object design')).toHaveAttribute('href', '/projects/pr_1/object-design')
+    expect(within(stage(rail, 'Design')).queryByLabelText('Done')).not.toBeInTheDocument() // object design not confirmed
   })
 
   it('records the architectural style and the goal trade-offs', async () => {
     await seedSystemDesign({ decomposition: false })
     const user = userEvent.setup()
     const page = renderApp('/projects/pr_1/design')
-    expect(await screen.findByRole('heading', { name: 'System design' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Design' })).toBeInTheDocument()
     await user.selectOptions(await screen.findByLabelText('Cost vs. Robustness'), 'Cost')
     await user.type(screen.getByLabelText('Why'), 'A school budget')
     await user.selectOptions(screen.getByLabelText('Rapid development vs. Functionality'), 'Rapid development')
@@ -93,7 +95,7 @@ describe('Design workflow', () => {
     await seedSystemDesign({ decomposition: false })
     renderApp('/projects/pr_1/object-design')
     expect(await screen.findByText('Object design is locked')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Go to System design' })).toHaveAttribute('href', '/projects/pr_1/design?tab=decomposition')
+    expect(screen.getByRole('tab', { name: /Object design/ })).toBeDisabled()
   })
 
   it('drafts the deployment with AI from the confirmed subsystems', async () => {
@@ -130,7 +132,7 @@ describe('Design workflow', () => {
   it('specifies interfaces, deploys the subsystems on nodes, notes reuse, and draws both diagrams on confirm', async () => {
     await seedSystemDesign()
     const user = userEvent.setup()
-    renderApp('/projects/pr_1/object-design')
+    const { router } = renderApp('/projects/pr_1/object-design')
     expect(await screen.findByRole('tab', { name: 'Object design' })).toBeInTheDocument()
 
     const spec = await screen.findByRole('region', { name: 'Interface specification' })
@@ -181,6 +183,12 @@ describe('Design workflow', () => {
     for (const [region, type] of [['Component diagram', 'subsystem_component'], ['Deployment diagram', 'deployment']])
       await waitFor(() => expect(within(screen.getByRole('region', { name: region })).getByRole('link', { name: 'Open in the viewer' })).toHaveAttribute('href', `/projects/pr_1/diagrams/${drawn[type]}`), { timeout: 4000 })
 
+    // Confirming object design completes the Design stage (seen from another stage).
+    await act(() => router.navigate('/projects/pr_1/input'))
+    await waitFor(() => expect(within(stage(within(document.body).getByRole('navigation', { name: 'Project steps' }), 'Design')).getByLabelText('Done')).toBeInTheDocument())
+    await act(() => router.navigate('/projects/pr_1/design?tab=object_design'))
+    await screen.findByRole('button', { name: 'Remove Librarian PC' })
+
     // Removing a node drops its links too.
     await user.click(screen.getByRole('button', { name: 'Remove Librarian PC' }))
     expect(screen.queryByRole('button', { name: 'Add link' })).not.toBeInTheDocument()
@@ -194,9 +202,9 @@ describe('Diagrams drawn from Object design', () => {
     db.diagrams.push({ id: 'dg_dep', project_id: 'pr_1', type: 'deployment', title: 'Library system · Deployment', created_at: new Date().toISOString(), parent_id: null, instruction: null, svg: '<svg xmlns="http://www.w3.org/2000/svg"/>' })
     save()
     renderApp('/projects/pr_1/diagrams/dg_dep')
-    expect(await screen.findByRole('link', { name: 'Change it in Object design' })).toHaveAttribute('href', '/projects/pr_1/object-design')
+    expect(await screen.findByRole('link', { name: 'Change it in Design' })).toHaveAttribute('href', '/projects/pr_1/design?tab=object_design')
     expect(screen.queryByLabelText('Describe a change to the diagram')).not.toBeInTheDocument()
     const r = await fetch(`${env.apiUrl.replace(/\/$/, '')}/diagrams/dg_dep/layout`, { headers })
-    expect(await r.json()).toEqual({ detail: 'Arranging is not available for deployment diagrams. Change it in Object design.' })
+    expect(await r.json()).toEqual({ detail: 'Arranging is not available for deployment diagrams. Change it in Design.' })
   })
 })

@@ -26,15 +26,15 @@ function buildSteps(project: Project, design?: DesignSection[]): Step[] {
       state: stage === 'extracting' ? 'working' : project.confirmed ? 'done' : 'open',
     },
     { n: 2, to: 'generate', label: 'Analysis', pages: ['generate', 'diagrams'], state: !project.confirmed ? 'locked' : project.diagram_count ? 'done' : 'open' },
-    { n: 3, to: 'design', label: 'System design', pages: ['design'], state: !project.confirmed ? 'locked' : confirmed('decomposition') ? 'done' : 'open' },
-    { n: 4, to: 'object-design', label: 'Object design', pages: ['object-design'], state: !confirmed('decomposition') ? 'locked' : confirmed('object_design') ? 'done' : 'open' },
+    // System and object design together: goals, decomposition, object design (done once object design is confirmed).
+    { n: 3, to: 'design', label: 'Design', pages: ['design', 'object-design'], state: !project.confirmed ? 'locked' : confirmed('object_design') ? 'done' : 'open' },
     // Tests work straight from the requirements, so they do not wait for the design.
-    { n: 5, to: 'tests', label: 'Test cases', pages: ['tests'], state: project.statement_count && stage !== 'extracting' ? 'open' : 'locked' },
-    { n: 6, to: 'coverage', label: 'Hand over', pages: ['coverage'], state: 'open' },
+    { n: 4, to: 'tests', label: 'Test cases', pages: ['tests'], state: project.statement_count && stage !== 'extracting' ? 'open' : 'locked' },
+    { n: 5, to: 'coverage', label: 'Hand over', pages: ['coverage'], state: 'open' },
   ]
 }
 
-/** The 6 stages drawn as a tiny flow diagram: nodes joined by arrows, dashed once the path is locked. */
+/** The 5 stages drawn as a tiny flow diagram: nodes joined by arrows, dashed once the path is locked. */
 function Pipeline({ steps, area }: { steps: Step[]; area: string }) {
   return (
     <nav aria-label="Project steps" className="overflow-x-auto">
@@ -181,7 +181,7 @@ export function ProjectBar({ projectId }: { projectId: string }) {
 }
 
 /** Pages that came from the older panel layout get the same card frame the pipeline pages draw themselves. */
-const FRAMED = ['tests', 'design', 'object-design', 'backlog', 'coverage', 'search', 'members', 'activity', 'settings']
+const FRAMED = ['tests', 'design', 'backlog', 'coverage', 'search', 'members', 'activity', 'settings']
 
 export type WorkspaceContext = { project: Project }
 export const useWorkspace = () => useOutletContext<WorkspaceContext>()

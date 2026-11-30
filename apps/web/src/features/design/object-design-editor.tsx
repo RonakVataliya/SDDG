@@ -51,7 +51,7 @@ export function ObjectDesignEditor({ content, derived, dirty, disabled, confirme
         <section aria-label="Interface specification" className="space-y-2">
           <h4 className="text-sm font-semibold">Interface specification</h4>
           <p className="text-xs text-slate">
-            Each subsystem provides its services and requires the services of the subsystems it depends on. Change them in System design.
+            Each subsystem provides its services and requires the services of the subsystems it depends on. Change them in Subsystem decomposition.
           </p>
           <ul className="grid gap-2 xl:grid-cols-2">
             {subsystems.map((s) => (

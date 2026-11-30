@@ -60,7 +60,7 @@ export const routes = [
               { path: 'settings', element: <SettingsPage /> },
               { path: 'tests', element: <TestsPage /> },
               { path: 'design', element: <DesignPage /> },
-              { path: 'object-design', element: <DesignPage stage="object" /> },
+              { path: 'object-design', element: <Navigate to="../design?tab=object_design" replace /> }, // the old Object design stage
               { path: 'diagrams', element: <DiagramsIndex /> },
               { path: 'diagrams/:diagramId', element: <ViewerPage /> },
             ],

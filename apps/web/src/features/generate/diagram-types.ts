@@ -1,7 +1,7 @@
 import type { DiagramType } from '@/api/client'
 
 /** Lecture 24's analysis model: functional, dynamic and object; "extra" are kept but outside the course workflow;
- *  "design" diagrams are drawn from the System design and Object design stages, never generated here. */
+ *  "design" diagrams are drawn from the Design stage, never generated here. */
 export type DiagramGroup = 'functional' | 'dynamic' | 'object' | 'extra' | 'design'
 export const GROUPS: { id: DiagramGroup; label: string }[] = [
   { id: 'functional', label: 'Functional model' },
@@ -24,9 +24,9 @@ export const DIAGRAM_TYPES: { value: DiagramType; label: string; shows: string; 
 
 /** Diagrams drawn from the design: where they are changed, instead of being edited in the viewer. */
 export const DRAWN_FROM: Partial<Record<DiagramType, { from: string; to: string; stage: string }>> = {
-  package: { from: 'the confirmed subsystem decomposition', to: '../design?tab=decomposition', stage: 'System design' },
-  subsystem_component: { from: 'the confirmed subsystems and their services', to: '../object-design', stage: 'Object design' },
-  deployment: { from: 'the confirmed deployment nodes', to: '../object-design', stage: 'Object design' },
+  package: { from: 'the confirmed subsystem decomposition', to: '../design?tab=decomposition', stage: 'Design' },
+  subsystem_component: { from: 'the confirmed subsystems and their services', to: '../design?tab=object_design', stage: 'Design' },
+  deployment: { from: 'the confirmed deployment nodes', to: '../design?tab=object_design', stage: 'Design' },
 }
 
 export const typeLabel = Object.fromEntries(DIAGRAM_TYPES.map((t) => [t.value, t.label])) as Record<DiagramType, string>

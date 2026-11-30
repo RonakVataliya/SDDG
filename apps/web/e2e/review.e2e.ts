@@ -125,13 +125,15 @@ test.describe('Flags drawer', () => {
     await expect(page.getByText(/· 1 open flag$/)).toBeVisible()
   })
 
-  test('answer a question or mark resolved without changes', async ({ page }) => {
+  test('answer a question to get a rewrite, or mark resolved without changes', async ({ page }) => {
     await row(page, 'R-005').getByRole('button', { name: '1 open flag on R-005' }).click()
-    await expect(drawer(page)).toContainText('No automatic fix for this one.')
-    const save = drawer(page).getByRole('button', { name: 'Save answer & resolve' })
+    await expect(drawer(page)).toContainText('No suggested rewrite yet.')
+    const save = drawer(page).getByRole('button', { name: 'Rewrite with my answer' })
     await expect(save).toBeDisabled()
     await drawer(page).getByRole('textbox', { name: 'Your answer' }).first().fill('By email, 48 hours before the due date.')
     await save.click()
+    await expect(drawer(page)).toContainText('Suggested rewrite')
+    await drawer(page).getByRole('button', { name: 'Apply fix' }).click()
     await expect(drawer(page).getByRole('tab', { name: /Resolved 1/i })).toBeVisible()
 
     // The other one is resolved without changing the requirement

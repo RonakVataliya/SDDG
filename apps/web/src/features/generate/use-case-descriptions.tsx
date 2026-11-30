@@ -48,6 +48,10 @@ export function describe(flows: Flow[]) {
   }
 }
 
+/** Written before descriptions had conditions and numbered steps: no pre- or postcondition and no branch at a step. */
+export const oldForm = (flows: Flow[]) =>
+  flows.length > 0 && !flows.some((f) => f.kind === 'precondition' || f.kind === 'postcondition' || f.at_step)
+
 /** A step said by the system goes in the system column, every other one in the actors' column. */
 const bySystem = (step: string) => /^(the )?system\b/i.test(step)
 
@@ -149,6 +153,7 @@ export function UseCaseDescriptions() {
                       >
                         {u.name}
                         {!u.flows.length && <span className="text-[11px] font-normal text-slate">empty</span>}
+                        {oldForm(u.flows) && <span className="text-[11px] font-normal text-amber">old form</span>}
                       </button>
                     </li>
                   ))}
@@ -170,7 +175,7 @@ export function UseCaseDescriptions() {
 
       <div className="flex justify-end">
         <Link to="../design" className="text-sm font-medium text-accent hover:underline">
-          Next: System design →
+          Next: Design →
         </Link>
       </div>
 
@@ -244,6 +249,11 @@ function UseCaseDetail(props: {
       </header>
 
       {empty && !editing && <p className="text-sm text-slate">No description yet. Write it with AI or by hand.</p>}
+      {oldForm(u.flows) && (
+        <Notice tone="warning" title="Written in the earlier one-sentence form">
+          It has no conditions and no numbered steps. Write it with AI again to get them{canEdit ? '' : ' (an Editor can)'}.
+        </Notice>
+      )}
 
       {!empty && (
         <>

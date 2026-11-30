@@ -154,8 +154,8 @@ def test_draft_that_breaks_a_rule_fails_the_job_with_its_reason(monkeypatch):
 def test_missing_flag_and_summary_with_repeated_types(client, pid):
     assert client.post(f"{API}/projects/{pid}/flags/fl_missing/resolve", headers=H).status_code == 404
     (sid,) = db.insert_statements(pid, [{"text": "The system should be fast and user friendly."}])
-    db.save_flags(pid, [{"statement_id": sid, "type": "ambiguous", "reason": "fast"},
-                        {"statement_id": sid, "type": "ambiguous", "reason": "user friendly"}], [sid])
+    db.save_flags(pid, [{"statement_id": sid, "type": "ambiguous", "reason": "fast", "trigger_text": "fast"},
+                        {"statement_id": sid, "type": "ambiguous", "reason": "user friendly", "trigger_text": "user friendly"}], [sid])
     (row,) = client.get(f"{API}/projects/{pid}/flags/summary", headers=H).json()
     assert (row["total"], row["open"], row["types"]) == (2, 2, ["ambiguous"])
 

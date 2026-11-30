@@ -1,4 +1,6 @@
 """Requirement quality flags: runs the AI service's quality checker and stores its results (issue #34).
+The checker's rules find candidates and the AI reviews them (drops false alarms, writes the reason, a question and
+a rewrite); if the AI cannot, the rules' findings are stored as they are.
 
 Lives in core/ so both routers.integrated (after extraction) and routers.flags (after a fix) can use it
 without importing each other.
@@ -26,6 +28,7 @@ EXPLANATIONS = {
 }
 NO_EXPLANATION = "This requirement was flagged by the quality check."
 NO_SUGGESTION = "No suggestion available."
+REVIEW_TIMEOUT = 120  # the AI review is one LLM call; the rules alone answer at once
 
 
 def ai_headers():
@@ -39,10 +42,12 @@ def detect(project_id, statement_ids=None):
     try:
         statements = db.get_statements(project_id)
         by_ref = {s["ref"]: s for s in statements}
-        r = httpx.post(f"{AI_URL}/quality/check", timeout=15, headers=ai_headers(),
-                       json={"requirements": [{"id": s["ref"], "text": s["text"]} for s in statements]})
-        r.raise_for_status()
         scope = statement_ids or [s["id"] for s in statements]
+        refs = [s["ref"] for s in statements if s["id"] in scope] if statement_ids else None
+        r = httpx.post(f"{AI_URL}/quality/check", timeout=REVIEW_TIMEOUT, headers=ai_headers(),
+                       json={"requirements": [{"id": s["ref"], "text": s["text"]} for s in statements],
+                             "review": True, "scope": refs})
+        r.raise_for_status()
         flags = []
         for f in r.json().get("flags", []):
             st = by_ref.get(f["requirement_id"])
@@ -55,7 +60,7 @@ def detect(project_id, statement_ids=None):
                 "statement_id": st["id"], "type": f["type"], "reason": message or EXPLANATIONS.get(f.get("type"), NO_EXPLANATION),
                 "trigger_text": f.get("trigger_text") or (quoted.group(1) if quoted else None),
                 "related_statement_id": related[0] if related else None,
-                "question": QUESTIONS.get(f["type"]), "suggested_fix": f.get("suggested_fix"),
+                "question": f.get("question") or QUESTIONS.get(f["type"]), "suggested_fix": f.get("suggested_fix"),
             })
         db.save_flags(project_id, flags, scope)
         return True
@@ -65,3 +70,12 @@ def detect(project_id, statement_ids=None):
     except Exception:  # noqa: BLE001 - unexpected response; flags are optional and the extraction already succeeded
         logger.exception("quality check failed for project %s", project_id)
         return False
+
+
+def rewrite(text, flag, answer, related=None):
+    """The AI's rewrite of a flagged requirement from the author's answer (raises httpx.HTTPError when it cannot)."""
+    r = httpx.post(f"{AI_URL}/quality/rewrite", timeout=REVIEW_TIMEOUT, headers=ai_headers(), json={
+        "requirement": text, "type": flag["type"], "reason": flag.get("reason") or "", "question": flag.get("question") or "",
+        "answer": answer, "related": related})
+    r.raise_for_status()
+    return r.json()["text"]

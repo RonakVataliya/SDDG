@@ -65,7 +65,7 @@ describe('flags drawer', () => {
 
     await user.click(screen.getByRole('button', { name: /Unclear actor/ }))
     expect(screen.queryByLabelText('conflicts with')).not.toBeInTheDocument()
-    expect(screen.getByText(/No automatic fix for this one/)).toBeInTheDocument()
+    expect(screen.getByText(/No suggested rewrite yet/)).toBeInTheDocument()
   })
 
   it('a conflict whose other requirement is gone is quoted on its own; applying its fix says it may close the pair', async () => {

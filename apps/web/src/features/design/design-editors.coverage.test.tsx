@@ -305,7 +305,7 @@ describe('DesignPage states', () => {
     expect(screen.getByText('Design store offline.')).toBeInTheDocument()
   })
 
-  it('goes back to the first tab, and shows only the sections of its stage', async () => {
+  it('goes back to the first tab, and shows every design section as a tab', async () => {
     designIs([
       section(),
       section({ kind: 'decomposition', title: 'Subsystem decomposition', content: { architecture: 'closed', subsystems: [] } }),
@@ -313,7 +313,7 @@ describe('DesignPage states', () => {
     ])
     const { user, router } = harness(<DesignPage />, '/projects/pr_1/design?tab=decomposition')
     expect(await screen.findByRole('tab', { name: 'Subsystem decomposition', selected: true })).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: 'Object design' })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Object design' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Design goals' }))
     expect(router.state.location.search).toBe('')
   })

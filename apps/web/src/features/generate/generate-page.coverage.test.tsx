@@ -108,7 +108,7 @@ describe('GeneratePage: picking', () => {
     renderApp('/projects/pr_1/generate')
     const list = await screen.findByRole('list', { name: 'Your diagrams' })
     expect(within(list).getByText(/Edited: “Add a Member actor”/)).toBeInTheDocument()
-    expect(within(list).getByText(/From System design/)).toBeInTheDocument()
+    expect(within(list).getByText(/From Design/)).toBeInTheDocument()
     expect(within(list).getByText(/^Generated/)).toBeInTheDocument()
     expect(within(list).getByText('Out of date')).toBeInTheDocument()
     expect(screen.queryByText(/· confirmed /)).not.toBeInTheDocument()

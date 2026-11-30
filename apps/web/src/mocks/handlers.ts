@@ -987,9 +987,15 @@ function flagHandlers() {
             if (!a) return fail(422, test ? 'Write an answer first.' : 'Answers must be 1–1000 characters.')
             if (a.length > 1000) return fail(422, 'Answers must be 1–1000 characters.')
             flag.answer = a
-            resolve()
-            // An untestable question's answer fills its rewrite template (the Tests feature shows it).
-            if (test?.template) test.suggested_fix = test.template.replace('{answer}', a)
+            if (test?.template) {
+              // An untestable question's answer fills its rewrite template (the Tests feature shows it).
+              test.suggested_fix = test.template.replace('{answer}', a)
+              resolve()
+            } else if (review) {
+              // The "AI" rewrites the requirement with the answer; the flag stays open until the rewrite is applied.
+              const st = (getDb().statements[p.id] ?? []).find((s) => s.id === flag.statement_id)!
+              review.suggestion = `${st.text.replace(/\.$/, '')}: ${a.replace(/\.$/, '')}.`
+            } else resolve()
             break
           }
           case 'resolve':

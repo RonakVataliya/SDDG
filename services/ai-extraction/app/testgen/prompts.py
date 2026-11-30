@@ -78,8 +78,12 @@ its name, exactly as given, and:
   is different at that step, one short sentence; and steps, 1 to 4 sentences of what happens then ("The system ejects
   the card"), ending in how the use case ends or which step it goes back to.
 - postconditions: 1 to 3 things that are true when the basic flow ends ("The sale is recorded").
-Write only about this use case, in the requirements' own words; use the actors' names; never invent a feature the
-requirements do not mention. Return every use case you were given, once, and nothing else.
+Write only about this use case, in the requirements' own words. When several actors can do a step, write "The
+user" (or name the one actor who does it). Alternate and exception flows come only from what the requirements say,
+or from an obvious wrong input or failure at that step (wrong password, item out of stock, service not answering).
+Never invent a feature, a new way of doing something (fingerprint, two-factor code, SMS), a role, or a rule or limit
+(three attempts, a time-out) that the requirements do not mention. Return every use case you were given, once, and
+nothing else.
 
 Example input:
 use case: Withdraw cash

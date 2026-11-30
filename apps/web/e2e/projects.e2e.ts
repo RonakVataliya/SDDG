@@ -76,10 +76,9 @@ test('workspace stages and areas unlock as the project moves forward, and each o
 
   await submitRequirements(page)
   await expect(stage(/Test cases/)).toBeVisible()
-  await expect(stage(/System design/)).toHaveCount(0) // waits for confirmation
+  await expect(stage(/^[\d ]*Design$/)).toHaveCount(0) // waits for confirmation
   await confirmRequirements(page)
-  await expect(stage(/System design/)).toBeVisible()
-  await expect(stage(/Object design/)).toHaveCount(0) // waits for the subsystem decomposition
+  await expect(stage(/^[\d ]*Design$/)).toBeVisible()
   await generateUseCase(page)
 
   const pages: [string, RegExp][] = [
@@ -99,7 +98,7 @@ test('workspace stages and areas unlock as the project moves forward, and each o
   const stepPages: [RegExp, RegExp][] = [
     [/Requirements/, /^Add requirements$/],
     [/Analysis/, /^Analysis model$/],
-    [/System design/, /^System design$/],
+    [/^[\d ]*Design$/, /^Design$/],
     [/Test cases/, /^Tests$/],
     [/Hand over/, /^Hand over$/],
   ]

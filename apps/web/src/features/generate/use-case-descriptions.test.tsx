@@ -48,7 +48,7 @@ group('Use case descriptions', () => {
     expect(router.state.location.search).toBe('?view=use-cases')
     expect(await screen.findByText(/No Use Case diagram yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Write all with AI/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Next: System design →' })).toHaveAttribute('href', '/projects/pr_1/design')
+    expect(screen.getByRole('link', { name: 'Next: Design →' })).toHaveAttribute('href', '/projects/pr_1/design')
     await user.click(screen.getByRole('link', { name: 'Draw one in the Analysis model' }))
     expect(await screen.findByRole('heading', { name: 'Analysis model' })).toBeInTheDocument()
   })
@@ -85,10 +85,14 @@ group('Use case descriptions', () => {
     expect(within(detail()).getByRole('region', { name: 'Preconditions' })).toHaveTextContent('The member is registered.')
     expect(within(detail()).getByRole('region', { name: 'Postconditions' })).toHaveTextContent('The loan is recorded.')
 
-    await user.click(within(nav).getByRole('button', { name: 'Send reminder' }))
+    expect(within(nav).getByRole('button', { name: /^Issue book/ })).not.toHaveTextContent('old form')
+    await user.click(within(nav).getByRole('button', { name: 'Send reminderold form' }))
     expect(router.state.location.search).toBe('?view=use-cases&uc=Send+reminder')
     const other = screen.getByRole('article', { name: 'Send reminder' })
     expect(within(other).getByText('Actors: none')).toBeInTheDocument()
+    // Written before conditions and numbered steps existed: it says so, and how to get them.
+    expect(within(other).getByText('Written in the earlier one-sentence form')).toBeInTheDocument()
+    expect(within(other).getByText(/Write it with AI again to get them\.$/)).toBeInTheDocument()
     expect(within(other).getByRole('region', { name: 'Preconditions' })).toHaveTextContent('None')
     expect(within(other).getByRole('columnheader', { name: 'Actor actions' })).toBeInTheDocument()
 
@@ -212,6 +216,7 @@ group('Use case descriptions', () => {
     save()
     renderApp('/projects/pr_1/generate?view=use-cases')
     await waitFor(() => expect(within(detail()).getByRole('region', { name: 'Basic flow' })).toHaveTextContent('1.Lends it.'))
+    expect(screen.getByText(/Write it with AI again to get them \(an Editor can\)\./)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Write all/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
   })

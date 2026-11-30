@@ -109,8 +109,8 @@ def lines(dtype, spec):
 # Diagrams drawn from the design, which is where they change: (name, what to change instead).
 DRAWN_FROM_DESIGN = {
     "package": ("package", "the subsystem decomposition in the Design step"),
-    "subsystem_component": ("component", "the subsystems in the System design stage"),
-    "deployment": ("deployment", "the deployment in the Object design stage"),
+    "subsystem_component": ("component", "the subsystems in the Design stage"),
+    "deployment": ("deployment", "the deployment in the Design stage"),
 }
 
 

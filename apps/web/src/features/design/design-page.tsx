@@ -1,6 +1,6 @@
 import { CheckIcon, LockIcon, SaveIcon, SparklesIcon } from 'lucide-react'
 import { type ComponentType, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import type { DesignKind, DesignSection, RequirementStatement } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { useConfirmDesignSection, useDesign, useDesignJob, useSaveDesignSection, useStartDesignDraft, useStatements } from '@/api/queries'
@@ -37,19 +37,6 @@ const EDITORS: Record<DesignKind, { Editor: ComponentType<EditorProps>; empty: C
   object_design: { Editor: ObjectDesignEditor, empty: { nodes: [], links: [], reuse: [] } },
 }
 
-/** The two design stages of the workflow (Lectures 24 and 25) and the sections each holds. */
-const STAGES = {
-  system: {
-    title: 'System design',
-    description: 'Design goals and trade-offs, then the subsystem decomposition and its architectural style. Each section unlocks when the one before it is confirmed.',
-    kinds: ['goals', 'decomposition'],
-  },
-  object: {
-    title: 'Object design',
-    description: 'The interfaces of the subsystems, where they are deployed and what they reuse. Draft the deployment and reuse notes with AI or write them yourself; the component and deployment diagrams are drawn from it.',
-    kinds: ['object_design'],
-  },
-} as const
 
 const STATUS = {
   empty: { label: 'Empty', tone: 'neutral' },
@@ -59,8 +46,9 @@ const STATUS = {
 
 const isActive = (status?: string) => status === 'queued' || status === 'running' || status === 'waiting'
 
-/** System Design (Feature 4): one tab per design section, each drafted with AI, edited, saved and confirmed in order. */
-export function DesignPage({ stage = 'system' }: { stage?: keyof typeof STAGES }) {
+/** The Design stage (system design, Lecture 24, and object design, Lecture 25): one tab per section (design goals,
+ *  subsystem decomposition, object design), each drafted with AI, edited, saved and confirmed in order. */
+export function DesignPage() {
   const { project } = useWorkspace()
   const design = useDesign(project.id)
   const [params, setParams] = useSearchParams()
@@ -73,14 +61,15 @@ export function DesignPage({ stage = 'system' }: { stage?: keyof typeof STAGES }
       </Notice>
     )
 
-  const all = design.data.sections
-  const { title, description, kinds } = STAGES[stage]
-  const sections = all.filter((s) => (kinds as readonly string[]).includes(s.kind))
+  const sections = design.data.sections
   const current = sections.find((s) => s.kind === params.get('tab')) ?? sections[0]
-  const before = (kind: string) => all[all.findIndex((s) => s.kind === kind) - 1]?.title
+  const before = (kind: string) => sections[sections.findIndex((s) => s.kind === kind) - 1]?.title
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <StepHeading title={title} description={description} />
+      <StepHeading
+        title="Design"
+        description="Design goals and trade-offs, the subsystem decomposition, then object design: the subsystems' interfaces, where they are deployed and what they reuse. Each section unlocks when the one before it is confirmed."
+      />
       <div role="tablist" aria-label="Design sections" className="flex gap-1 border-b border-rule">
         {sections.map((s, i) => (
           <button
@@ -107,12 +96,7 @@ export function DesignPage({ stage = 'system' }: { stage?: keyof typeof STAGES }
         {/* A new saved version (a save, a confirm or a finished AI draft) starts the editor again from the server's copy. */}
         {current.locked ? (
           <Notice tone="warning" title={`${current.title} is locked`}>
-            Confirm {before(current.kind)} first.{' '}
-            {stage === 'object' && (
-              <Link to="../design?tab=decomposition" className="font-medium underline">
-                Go to System design
-              </Link>
-            )}
+            Confirm {before(current.kind)} first.
           </Notice>
         ) : (
           <SectionPanel key={`${current.kind}:${current.version}:${current.status}`} projectId={project.id} section={current} />
