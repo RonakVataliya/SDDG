@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SDDG Meeting Capture</title>
+<link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" width="22" height="22" />
+    <h1>SDDG Meeting Capture</h1>
+  </header>
+
+  <section class="card">
+    <h2>Listen to</h2>
+    <p id="meet" class="muted">…</p>
+    <p id="meetWarn" class="warn" hidden>This is not a Google Meet tab. You can still capture its sound.</p>
+    <label class="row"><input type="checkbox" id="mic" checked /> Include my microphone (lines from me)</label>
+    <button id="allowMic" class="link" hidden>Allow microphone…</button>
+  </section>
+
+  <section class="card">
+    <h2>Send to SDDG</h2>
+    <p id="sddg" class="muted">Looking for an open SDDG tab…</p>
+    <button id="openSddg" class="link" hidden>Open SDDG</button>
+  </section>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <button id="start" class="primary" disabled>Start capture</button>
+  <button id="stop" class="danger" hidden>Stop capture</button>
+
+  <section id="live" class="card" hidden>
+    <div class="live-head"><span class="dot"></span> <span id="timer">0:00</span> · <span id="sent">0 parts sent</span></div>
+    <ol id="lines" aria-label="Latest lines added to SDDG"></ol>
+  </section>
+
+  <p class="foot">Text goes into the SDDG requirement box. Nothing is sent to the AI extractor until you and your client confirm it there.</p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

@@ -146,9 +146,10 @@ def check(client):
             r = client.request(method, path.format(**ids), headers=theirs, json=body)
             assert r.status_code == 404, (method, path, r.status_code, r.text)
             swept += 1
-    assert swept == 85, swept  # a new route with a resource id must be added to this check
+    assert swept == 87, swept  # a new route with a resource id must be added to this check
     # (34 + 3 style + 15 Tests + 4 documents + 4 Stories + 4 Design
-    #  + 3 Members + 8 invitations/notifications/traceability + 1 Activity + 4 Comments + 5 use case flows)
+    #  + 3 Members + 8 invitations/notifications/traceability + 1 Activity + 4 Comments + 5 use case flows
+    #  + 2 capture: document text preview, live transcription)
 
     # 1b. A Viewer can read every route but every change is refused with 403, not 404.
     sql('INSERT INTO project_members(project_id, user_id, role) VALUES (%s, %s, %s)', pid, VIEWER_ID, 'viewer')
@@ -168,7 +169,7 @@ def check(client):
             else:
                 assert r.status_code == 403, (method, path, r.status_code, r.text)
                 refused += 1
-    assert refused == 48, refused  # every project route that changes something; a new one needs a deliberate role
+    assert refused == 50, refused  # every project route that changes something; a new one needs a deliberate role (+2: capture routes are Editor-only)
     sql('DELETE FROM project_members WHERE project_id=%s AND user_id=%s', pid, VIEWER_ID)
 
     # 2. A guessed id gets exactly the answer a real but foreign id gets, so nothing reveals what exists.

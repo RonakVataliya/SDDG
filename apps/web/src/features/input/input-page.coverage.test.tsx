@@ -3,7 +3,7 @@
  * summary, consent, extraction jobs and documents are fully under the test's control.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { configure, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, Outlet, RouterProvider, useParams } from 'react-router'
@@ -105,6 +105,13 @@ async function consentLoaded(user: ReturnType<typeof userEvent.setup>) {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Extract requirements' })).toBeEnabled())
   await user.clear(box)
 }
+/** Extract requirements now opens the confirmation step; tick it and send. */
+async function extract(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm the requirements' })
+  await user.click(within(dialog).getByRole('checkbox'))
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm and send to AI extractor' }))
+}
 async function openUpload(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('tab', { name: /Upload SRS document/ }))
   expect(screen.getByRole('tab', { name: /Upload SRS document/ })).toHaveAttribute('aria-selected', 'true')
@@ -155,7 +162,7 @@ describe('InputPage: pasted text', () => {
     await user.type(await textarea(), 'The librarian shall issue a book.')
     expect(screen.queryByText('AI consent given')).not.toBeInTheDocument()
     expect(screen.getByText(/33 \/ 300,000 characters · counts as 1 of 100 pages · 99 pages remaining/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    await extract(user)
     const dialog = await screen.findByRole('dialog', { name: 'Before we send your text to the AI' })
     await user.click(within(dialog).getByRole('checkbox'))
     await user.click(within(dialog).getByRole('button', { name: 'Agree and extract' }))
@@ -179,7 +186,7 @@ describe('InputPage: pasted text', () => {
     renderInput()
     await consentLoaded(user)
     await user.type(await textarea(), 'The librarian shall issue a book.')
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    await extract(user)
     expect(await screen.findByText('Review page')).toBeInTheDocument()
   })
 
@@ -188,7 +195,7 @@ describe('InputPage: pasted text', () => {
     const user = userEvent.setup()
     renderInput()
     await user.type(await textarea(), 'The member shall borrow a book.')
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    await extract(user)
     const dialog = await screen.findByRole('dialog', { name: 'Our AI processing terms changed' })
     await user.click(within(dialog).getByRole('button', { name: /Don.t send/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -204,7 +211,7 @@ describe('InputPage: pasted text', () => {
     renderInput()
     expect(await screen.findByText('AI consent given')).toBeInTheDocument()
     await user.type(await textarea(), 'The member shall borrow a book.')
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    await extract(user)
     expect(await screen.findByRole('dialog', { name: 'Our AI processing terms changed' })).toBeInTheDocument()
     expect(screen.queryByText("Couldn't submit the requirements")).not.toBeInTheDocument()
   })
@@ -220,7 +227,7 @@ describe('InputPage: pasted text', () => {
     const user = userEvent.setup()
     renderInput()
     await user.type(await textarea(), 'x')
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    await extract(user)
     expect(await screen.findByLabelText('Submitting')).toBeInTheDocument()
     gate.resolve()
     expect(await screen.findByText("Couldn't submit the requirements")).toBeInTheDocument()
@@ -370,190 +377,105 @@ describe('InputPage: documents', () => {
     expect(screen.queryByText('Upload rejected')).not.toBeInTheDocument()
   })
 
-  it('blocks new documents at the document limit', async () => {
-    documents = Array.from({ length: 15 }, (_, i) => makeDoc({ id: `doc_${i}`, filename: `d${i}.pdf`, page_count: 1 }))
-    const user = userEvent.setup()
-    renderInput()
-    await openUpload(user)
-    expect(await screen.findByText('Project limit reached: 15 documents maximum.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Select document' })).toBeDisabled()
-    fireEvent.drop(screen.getByText('Choose a file or drag and drop it here').parentElement!, { dataTransfer: { files: [pdf()] } })
-    expect(screen.getByText(/reached the maximum limit of 15 documents/)).toBeInTheDocument()
-  })
-
   it('blocks new documents at the page limit', async () => {
     documents = [makeDoc({ page_count: 100 })]
     const user = userEvent.setup()
     renderInput()
     await openUpload(user)
     expect(await screen.findByText('Project limit reached: 100 total pages maximum.')).toBeInTheDocument()
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
-    expect(screen.getByText(/reached the maximum limit of 100 document pages/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Select document' })).toBeDisabled()
   })
 
-  it('uploads a document, follows its extraction on the page and refreshes when it finishes', async () => {
-    const upload = deferred()
-    const job = deferred<Job>()
-    jobReply = () => job.promise
+  it('reads a document into the box for review and sends nothing to the AI until it is confirmed', async () => {
+    const read = deferred()
+    const calls: string[] = []
+    let posted = ''
     server.use(
-      http.post(`${API}/projects/pr_1/documents`, async () => {
-        await upload.promise
-        const doc = makeDoc({ status: 'processing', warning: 'Page 3 was a scanned image and was skipped.' })
-        documents = [doc]
-        return HttpResponse.json({ document: doc, job: makeJob({ id: 'job_up' }) }, { status: 202 })
+      http.post(`${API}/projects/pr_1/documents/extract-text`, async () => {
+        calls.push('extract-text')
+        await read.promise
+        return HttpResponse.json({ filename: 'srs.pdf', text: 'FR1: The clerk shall add a book.\nFR2: Members can search.', page_count: 2, warning: 'Page 3 was skipped.' })
+      }),
+      http.post(`${API}/projects/pr_1/documents`, () => {
+        calls.push('upload')
+        return HttpResponse.json({}, { status: 202 })
+      }),
+      http.post(`${API}/projects/pr_1/inputs`, async ({ request }) => {
+        posted = ((await request.json()) as { text: string }).text
+        return HttpResponse.json(makeJob({ status: 'queued' }), { status: 202 })
       }),
     )
     const user = userEvent.setup()
-    const { qc } = renderInput()
+    renderInput()
     await openUpload(user)
-    expect(screen.getByText('AI consent given')).toBeInTheDocument()
     const input = fileInput()
     const click = vi.spyOn(input, 'click')
     await user.click(screen.getByRole('button', { name: 'Select document' }))
     expect(click).toHaveBeenCalled()
     fireEvent.change(input, { target: { files: [pdf()] } })
-    expect(await screen.findByLabelText('Uploading')).toBeInTheDocument()
-    upload.resolve()
-    expect(await screen.findByText('Finding requirements in your document')).toBeInTheDocument()
-    expect(screen.getByText('Processing')).toBeInTheDocument()
-    expect(screen.getByText('Page 3 was a scanned image and was skipped.')).toBeInTheDocument()
-    expect(screen.getByText('1 document · 2 pages')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Reading document')).toBeInTheDocument()
+    read.resolve()
+    expect(await screen.findByText('Text from srs.pdf (2 pages) is in the box below')).toBeInTheDocument()
+    expect(screen.getByText('Page 3 was skipped.')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Type, paste or capture live/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await textarea()).toHaveValue('FR1: The clerk shall add a book.\nFR2: Members can search.')
+    expect(calls).toEqual(['extract-text'])
+    expect(posted).toBe('')
 
-    const invalidate = vi.spyOn(qc, 'invalidateQueries')
-    documents = [makeDoc({ status: 'processed' })]
-    job.resolve(makeJob({ id: 'job_up', status: 'succeeded', finished_at: AT }))
-    await waitFor(() => expect(screen.queryByText('Finding requirements in your document')).not.toBeInTheDocument())
-    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['projects', 'pr_1'] }))
-    expect(screen.queryByText('Review page')).not.toBeInTheDocument()
+    // The confirmation step: Keep editing sends nothing; confirming needs the tick.
+    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+    let dialog = await screen.findByRole('dialog', { name: 'Confirm the requirements' })
+    expect(within(dialog).getByText('srs.pdf (2 pages)')).toBeInTheDocument()
+    expect(within(dialog).getByText(/2 lines/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Confirm and send to AI extractor' })).toBeDisabled()
+    await user.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(posted).toBe('')
+    await user.type(await textarea(), '{End}\nFR3: Members can renew a loan.')
+    await extract(user)
+    await waitFor(() => expect(posted).toBe('FR1: The clerk shall add a book.\nFR2: Members can search.\nFR3: Members can renew a loan.'))
+    expect(calls).toEqual(['extract-text'])
   })
 
-  it('asks for consent before the first upload, then uploads the waiting file', async () => {
-    consent = { consented: false, policy_version: null }
-    let uploads = 0
+  it('adds a document below text that is already in the box', async () => {
     server.use(
-      http.post(`${API}/projects/pr_1/documents`, () => {
-        uploads++
-        return HttpResponse.json({ document: makeDoc() }, { status: 202 })
-      }),
+      http.post(`${API}/projects/pr_1/documents/extract-text`, () =>
+        HttpResponse.json({ filename: 'more.docx', text: 'FR9: Staff can export reports.', page_count: 1, warning: null }),
+      ),
     )
     const user = userEvent.setup()
     renderInput()
-    await consentLoaded(user)
+    await user.type(await textarea(), 'FR1: Members can log in.')
     await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
-    expect(await screen.findByRole('dialog', { name: 'Before we send your text to the AI' })).toBeInTheDocument()
-    expect(uploads).toBe(0)
-    const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByRole('checkbox'))
-    await user.click(within(dialog).getByRole('button', { name: 'Agree and extract' }))
-    await waitFor(() => expect(uploads).toBe(1))
+    fireEvent.change(fileInput(), { target: { files: [pdf('more.docx')] } })
+    expect(await screen.findByText('Text from more.docx (1 page) is in the box below')).toBeInTheDocument()
+    expect(await textarea()).toHaveValue('FR1: Members can log in.\n\nFR9: Staff can export reports.')
+    // Emptying the box forgets where its text came from.
+    await user.clear(await textarea())
+    expect(screen.queryByText(/is in the box below/)).not.toBeInTheDocument()
   })
 
-  it('renews consent when the server refuses an upload, then retries it', async () => {
-    const answer = deferred()
+  it('shows the server error when a document cannot be read', async () => {
     server.use(
-      http.get(`${API}/me/consent`, async () => {
-        await answer.promise
-        return HttpResponse.json({ consented: false, policy_version: '2020-01-01', consented_at: AT, current_policy_version: AI_SECTION_VERSION })
-      }),
-    )
-    let uploads = 0
-    server.use(
-      http.post(`${API}/projects/pr_1/documents`, () => {
-        uploads++
-        return uploads === 1
-          ? HttpResponse.json({ detail: 'Agree first.', code: 'consent_required' }, { status: 403 })
-          : HttpResponse.json({ document: makeDoc(), job: makeJob({ id: 'job_up2', status: 'succeeded' }) }, { status: 202 })
-      }),
-    )
-    const user = userEvent.setup()
-    renderInput()
-    await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } }) // consent still loading: the server decides
-    const dialog = await screen.findByRole('dialog', { name: 'Our AI processing terms changed' })
-    expect(screen.queryByText('Document upload failed')).not.toBeInTheDocument()
-    answer.resolve()
-    await user.click(within(dialog).getByRole('checkbox'))
-    await user.click(within(dialog).getByRole('button', { name: 'Agree and extract' }))
-    await waitFor(() => expect(uploads).toBe(2))
-  })
-
-  it('re-checks a waiting file after consent and rejects it if the project filled up meanwhile', async () => {
-    consent = { consented: false, policy_version: null }
-    const listed = deferred()
-    server.use(
-      http.get(`${API}/projects/pr_1/documents`, async () => {
-        await listed.promise
-        return HttpResponse.json(documents)
-      }),
-    )
-    const user = userEvent.setup()
-    renderInput()
-    await consentLoaded(user)
-    await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    documents = Array.from({ length: 15 }, (_, i) => makeDoc({ id: `doc_${i}`, filename: `d${i}.pdf`, page_count: 1 }))
-    listed.resolve()
-    expect(await screen.findByText('Project limit reached: 15 documents maximum.')).toBeInTheDocument()
-    const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByRole('checkbox'))
-    await user.click(within(dialog).getByRole('button', { name: 'Agree and extract' }))
-    expect(await screen.findByText(/reached the maximum limit of 15 documents/)).toBeInTheDocument()
-  })
-
-  it('shows the server error when an upload fails', async () => {
-    server.use(
-      http.post(`${API}/projects/pr_1/documents`, () =>
-        HttpResponse.json({ detail: 'A project can contain at most 15 documents.' }, { status: 400 }),
+      http.post(`${API}/projects/pr_1/documents/extract-text`, () =>
+        HttpResponse.json({ detail: 'This PDF has no extractable text. Scanned/image-only PDFs are not supported.' }, { status: 422 }),
       ),
     )
     const user = userEvent.setup()
     renderInput()
     await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf('spec.docx')] } })
-    expect(await screen.findByText('Document upload failed')).toBeInTheDocument()
-    expect(screen.getByText('Upload rejected')).toBeInTheDocument()
-    expect(screen.getAllByText('A project can contain at most 15 documents.')).toHaveLength(2)
+    fireEvent.change(fileInput(), { target: { files: [pdf('scan.pdf')] } })
+    expect(await screen.findByText('Upload rejected')).toBeInTheDocument()
+    expect(screen.getByText(/no extractable text/)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Upload SRS document/ })).toHaveAttribute('aria-selected', 'true')
   })
 
-  it('finishes an upload that was started before switching back to the paste tab', async () => {
-    const upload = deferred()
-    let done = false
-    server.use(
-      http.post(`${API}/projects/pr_1/documents`, async () => {
-        await upload.promise
-        done = true
-        documents = [makeDoc()]
-        return HttpResponse.json({ document: makeDoc() }, { status: 202 })
-      }),
-    )
+  it('rejects an empty file before sending it', async () => {
     const user = userEvent.setup()
     renderInput()
     await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
-    await screen.findByLabelText('Uploading')
-    await user.click(screen.getByRole('tab', { name: 'Paste requirements' }))
-    expect(fileInput()).toBeNull()
-    await act(async () => upload.resolve())
-    await waitFor(() => expect(done).toBe(true))
-    expect(await screen.findByText('srs.pdf')).toBeInTheDocument()
-  })
-
-  it('shows running extraction progress on the upload tab while the project reports it', async () => {
-    server.use(
-      http.post(`${API}/projects/pr_1/documents`, () => {
-        project = makeProject({ extraction: makeJob({ id: 'job_doc' }) })
-        documents = [makeDoc({ status: 'uploaded' })]
-        return HttpResponse.json({ document: documents[0] }, { status: 202 })
-      }),
-    )
-    const user = userEvent.setup()
-    renderInput()
-    await openUpload(user)
-    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
-    expect(await screen.findByText('Finding requirements in your document')).toBeInTheDocument()
-    expect(screen.getByText('Uploaded')).toBeInTheDocument()
+    fireEvent.change(fileInput(), { target: { files: [pdf('empty.pdf', 0)] } })
+    expect(screen.getByText('The file is empty.')).toBeInTheDocument()
   })
 
   it('lists each document status and deletes a document after confirmation', async () => {

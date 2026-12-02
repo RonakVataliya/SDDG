@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     GEMINI_REASONING: str = ""  # a thinking budget in tokens, e.g. "0" or "512"; "" = model default
     GEMINI_EXTRACTION_MODE: str = "per_node"
 
+    # --- Speech to text (live meeting capture, app/routers/transcription.py) ------------------
+    # Groq Whisper; uses GROQ_API_KEY. Free tier allows 20 requests/min for Whisper; keep ~80%.
+    GROQ_TRANSCRIBE_MODEL: str = "whisper-large-v3-turbo"
+    TRANSCRIBE_RPM: int = 16
+
     # "llm" (default) or "rules_first": structured lists are split by code, the LLM only gets what code cannot
     # segment (app/graph/deterministic_split.py). Experiment: adopt only if the eval shows no loss (plan 1.6).
     SPLIT_MODE: str = "llm"

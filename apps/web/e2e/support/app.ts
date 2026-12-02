@@ -57,6 +57,15 @@ export async function createProject(page: Page, name = 'Library system') {
 }
 
 /** Agrees in the AI consent dialog, which opens before text is first sent to the AI. */
+/** Extract requirements opens the confirmation step first: tick it and send the text to the AI extractor. */
+export async function confirmAndSend(page: Page) {
+  await page.getByRole('button', { name: 'Extract requirements' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Confirm the requirements' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('checkbox').check()
+  await dialog.getByRole('button', { name: 'Confirm and send to AI extractor' }).click()
+}
+
 export async function agreeToAiProcessing(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Before we send your text to the AI' })
   await expect(dialog).toBeVisible()
@@ -68,7 +77,7 @@ export async function agreeToAiProcessing(page: Page) {
 /** Pastes requirement text, sends it (agreeing to AI processing) and waits for the Review step. */
 export async function submitRequirements(page: Page, text = REQUIREMENTS) {
   await page.getByLabel('Requirement text').fill(text)
-  await page.getByRole('button', { name: 'Extract requirements' }).click()
+  await confirmAndSend(page)
   await agreeToAiProcessing(page)
   await expect(page).toHaveURL(/\/review$/, { timeout: 30_000 })
   await expect(page.getByRole('region', { name: 'Requirements' })).toBeVisible()

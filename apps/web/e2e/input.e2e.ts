@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { agreeToAiProcessing, createProject, REQUIREMENT_COUNT, REQUIREMENTS, signIn } from './support/app'
+import { agreeToAiProcessing, createProject, REQUIREMENT_COUNT, REQUIREMENTS, signIn, confirmAndSend } from './support/app'
 
 test.beforeEach(async ({ page }) => {
   await signIn(page)
@@ -43,7 +43,7 @@ test('mixed numbered and unnumbered lines get a format notice', async ({ page })
 
 test('submitting shows progress and then arrives at Review with every requirement', async ({ page }) => {
   await page.getByLabel('Requirement text').fill(REQUIREMENTS)
-  await page.getByRole('button', { name: 'Extract requirements' }).click()
+  await confirmAndSend(page)
   await agreeToAiProcessing(page)
 
   // Queued first, then the running job with its steps
@@ -91,13 +91,15 @@ test.describe('Upload tab', () => {
     await page.locator('#file-upload').setInputFiles({ name: 'diagram.png', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) })
     await expect(page.getByText('Upload rejected')).toBeVisible()
 
-    // A .docx of the right size passes the checks and goes on to the consent question
+    // A .docx of the right size passes the checks; its text lands in the box for review, nothing is sent yet
     await page.locator('#file-upload').setInputFiles({
       name: 'srs.docx',
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from('PK fake docx'),
     })
     await expect(page.getByText('Upload rejected')).toBeHidden()
-    await expect(page.getByRole('dialog', { name: 'Before we send your text to the AI' })).toBeVisible()
+    await expect(page.getByText('Text from srs.docx')).toBeVisible()
+    await expect(page.getByLabel('Requirement text')).not.toHaveValue('')
+    await expect(page.getByRole('dialog')).toBeHidden()
   })
 })
