@@ -69,8 +69,10 @@ describe('Supabase sign-in adapter', () => {
     onAuthStateChange: vi.fn(),
     signUp: vi.fn(),
     signInWithPassword: vi.fn(),
+    signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
     resend: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
   }
   const unsubscribe = vi.fn()
   let listener: Listener | undefined
@@ -113,7 +115,10 @@ describe('Supabase sign-in adapter', () => {
     const off = auth.onChange(cb)
     listener!('SIGNED_IN', { access_token: 't2', user: {} })
     listener!('SIGNED_OUT', null)
-    expect(cb.mock.calls).toEqual([[{ email: '', accessToken: 't2' }], [null]])
+    expect(cb.mock.calls).toEqual([
+      [{ email: '', accessToken: 't2' }, 'SIGNED_IN'],
+      [null, 'SIGNED_OUT'],
+    ])
     off()
     expect(unsubscribe).toHaveBeenCalled()
   })
@@ -152,6 +157,30 @@ describe('Supabase sign-in adapter', () => {
     }
     supa.signInWithPassword.mockResolvedValue({ data: { session: remote }, error: null })
     expect(await auth.signIn('a@b.c', 'p')).toEqual({ email: 'a@b.c', accessToken: 'tok' })
+  })
+
+  it('starts Google OAuth with the requested redirect URL and maps provider errors', async () => {
+    const auth = await load()
+    const redirectTo = `${window.location.origin}/projects`
+    supa.signInWithOAuth.mockResolvedValue({ data: { provider: 'google', url: 'https://accounts.google.test' }, error: null })
+
+    await auth.signInWithGoogle(redirectTo)
+
+    expect(supa.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo },
+    })
+
+    supa.signInWithOAuth.mockResolvedValue({ data: {}, error: { message: 'Google provider unavailable' } })
+    await expect(auth.signInWithGoogle(redirectTo)).rejects.toMatchObject({
+      message: 'Google provider unavailable',
+    })
+  })
+
+    supa.updateUser.mockResolvedValue({ error: { message: 'Update failed' } })
+    await expect(auth.updatePassword('StrongPass12!')).rejects.toMatchObject({
+      message: 'Update failed',
+    })
   })
 
   it('signs out everywhere, signs out locally on an expired token, and resends the link', async () => {

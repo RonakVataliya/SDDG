@@ -19,6 +19,7 @@ export interface AuthAdapter {
   onChange(cb: (session: Session | null) => void): () => void
   signUp(email: string, password: string): Promise<SignUpResult>
   signIn(email: string, password: string): Promise<Session>
+  signInWithGoogle(redirectTo: string): Promise<void>
   signOut(): Promise<void>
   resendVerification(email: string): Promise<void>
   handleUnauthorized(): Promise<void>
@@ -70,22 +71,13 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
       if (error) throw mapError(error)
       return toSession(data.session)!
     },
-    async signOut() {
-      // 'global' revokes the refresh token on the server, not just the local copy.
-      await client.auth.signOut({ scope: 'global' })
-    },
-    async resendVerification(email) {
-      const { error } = await client.auth.resend({
-        type: 'signup',
-        email,
-        options: { emailRedirectTo: verifyRedirectUrl() },
+    async signInWithGoogle(redirectTo) {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
       })
       if (error) throw mapError(error)
     },
-    async handleUnauthorized() {
-      await client.auth.signOut({ scope: 'local' })
-    },
-  }
 }
 
 /* ---------------- Mock (until BE hand-off H4) ---------------- */
@@ -144,16 +136,9 @@ export function mockAdapter(): AuthAdapter {
       emit(session)
       return session
     },
-    async signOut() {
-      write(SESSION_KEY, null)
-      emit(null)
+    async signInWithGoogle() {
+      throw new AuthError('Google sign-in is unavailable in demo mode.')
     },
-    async resendVerification() {},
-    async handleUnauthorized() {
-      write(SESSION_KEY, null)
-      emit(null)
-    },
-  }
 }
 
 /** Mock-only: what clicking the emailed link would do. Used by the verify-email screen's dev shortcut. */

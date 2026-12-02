@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
-import { auth, AuthError } from './auth'
+import { auth, AuthError, isMockAuth } from './auth'
 import { useAuth } from './auth-context'
 import { AuthLayout } from './auth-layout'
 
@@ -14,14 +14,34 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const state = location.state as { from?: string; verified?: boolean; email?: string } | null
-  const from = state?.from ?? '/projects'
+  const requestedFrom = state?.from
+  const from =
+    typeof requestedFrom === 'string' &&
+    requestedFrom.startsWith('/') &&
+    !requestedFrom.startsWith('//') &&
+    !requestedFrom.includes('\\')
+      ? requestedFrom
+      : '/projects'
   const [email, setEmail] = useState(state?.email ?? '')
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [error, setError] = useState<AuthError | null>(null)
   const [pending, setPending] = useState(false)
+  const [googlePending, setGooglePending] = useState(false)
 
   if (session) return <Navigate to={from} replace />
+
+  async function onGoogleSignIn() {
+    setError(null)
+    setGooglePending(true)
+    try {
+      await auth.signInWithGoogle(`${window.location.origin}${from}`)
+    } catch (err) {
+      setError(err instanceof AuthError ? err : new AuthError('Could not start Google sign-in. Try again.'))
+    } finally {
+      setGooglePending(false)
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -85,6 +105,26 @@ export function LoginPage() {
           Log in
           {!pending && <ArrowRightIcon />}
         </Button>
+        {!isMockAuth && (
+          <>
+            <div className="flex items-center gap-3 py-1 text-xs text-slate">
+              <span className="h-px flex-1 bg-rule" />
+              or
+              <span className="h-px flex-1 bg-rule" />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={pending || googlePending}
+              onClick={onGoogleSignIn}
+            >
+              {googlePending && <Spinner label="Connecting to Google" />}
+              Continue with Google
+            </Button>
+          </>
+        )}
       </form>
     </AuthLayout>
   )

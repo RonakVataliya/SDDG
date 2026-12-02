@@ -6,7 +6,7 @@ import { FieldError, Input, Label } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
-import { auth, AuthError } from './auth'
+import { auth, AuthError, isMockAuth } from './auth'
 import { useAuth } from './auth-context'
 import { AuthLayout } from './auth-layout'
 import { PASSWORD_RULES, passwordIsValid } from './password'
@@ -22,6 +22,7 @@ export function SignupPage() {
   const [touched, setTouched] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [googlePending, setGooglePending] = useState(false)
 
   if (session) return <Navigate to="/projects" replace />
 
@@ -34,6 +35,18 @@ export function SignupPage() {
       : touched && !confirm
         ? 'Type your password again.'
         : undefined
+
+  async function onGoogleSignIn() {
+    setError(null)
+    setGooglePending(true)
+    try {
+      await auth.signInWithGoogle(`${window.location.origin}/projects`)
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : 'Could not start Google sign-in. Try again.')
+    } finally {
+      setGooglePending(false)
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -118,10 +131,30 @@ export function SignupPage() {
             <FieldError id="confirm-error">{confirmError}</FieldError>
           )}
         </div>
-        <Button type="submit" size="lg" className="w-full" disabled={pending}>
+        <Button type="submit" size="lg" className="w-full" disabled={pending || googlePending}>
           {pending && <Spinner className="text-on-ink" label="Creating account" />}
           Create account
         </Button>
+        {!isMockAuth && (
+          <>
+            <div className="flex items-center gap-3 py-1 text-xs text-slate">
+              <span className="h-px flex-1 bg-rule" />
+              or
+              <span className="h-px flex-1 bg-rule" />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={pending || googlePending}
+              onClick={onGoogleSignIn}
+            >
+              {googlePending && <Spinner label="Connecting to Google" />}
+              Continue with Google
+            </Button>
+          </>
+        )}
         <p className="text-xs text-slate">
           By creating an account you agree to the{' '}
           <Link to="/privacy" className="underline hover:text-ink">
