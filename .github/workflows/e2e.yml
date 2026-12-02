@@ -1,5 +1,5 @@
 # GUI (end-to-end) tests for the web app, on every push and pull request. Playwright drives the real UI in
-# Chromium and Firefox. The app runs on its Vite dev server in mock mode (MSW API + mock auth, started by
+# Chromium and Firefox. The app is built and served by `vite preview` in mock mode (MSW API + mock auth, started by
 # playwright.config.ts), so no backend, AI provider, Kroki or Supabase is needed.
 name: GUI tests
 

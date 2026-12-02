@@ -2,13 +2,14 @@
 
 Flags come from the requirement quality checker in the AI service (POST /quality/check).
 """
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from core import db
 from core.activity import log_event
 from core.auth import User, get_current_user
-from core.quality import NO_SUGGESTION, detect
+from core.quality import NO_SUGGESTION, detect, rewrite
 from core.requirements import on_requirement_edited
 from routers.integrated import NOT_FOUND, require_project
 
@@ -65,18 +66,28 @@ def flag_summary(project_id: str, user: User = Depends(get_current_user)):
 
 @router.post("/projects/{project_id}/flags/{flag_id}/answer")
 def answer(project_id: str, flag_id: str, body: Answer, user: User = Depends(get_current_user)):
-    """The answer is the user's clarification of the flagged requirement: it is saved, the flag is resolved (by this
-    user) and the requirement is re-analysed. The requirement text is not changed (resolving is separate from editing),
-    and re-analysis will not reopen a flag the user resolved."""
+    """The answer is the user's clarification of the flagged requirement. It is saved, and the AI rewrites the
+    requirement with it: the rewrite becomes the flag's suggestion, and the flag stays open until the user applies it
+    (Apply fix) or marks the flag resolved. If the AI cannot write it, the answer is still saved (503).
+
+    An unanswered Tests 'untestable' flag already holds the AI's rewrite with an {answer} slot: the answer fills it
+    with no AI call, and the flag is resolved as before."""
     flag = get_flag(project_id, flag_id, user, need="edit")
     answer_text = body.answer.strip()
-    fields = {}
     if flag["type"] == "untestable" and flag["suggested_fix"] and ANSWER_SLOT in flag["suggested_fix"]:
-        # Tests feature: the answer completes the AI's rewrite, giving a suggested requirement with no third AI call.
-        fields["suggested_fix"] = flag["suggested_fix"].replace(ANSWER_SLOT, answer_text.rstrip("."))
-    db.update_flag(project_id, flag_id, answer=answer_text, status="resolved",
-                   resolved_by=user.email, resolved_at=db.now(), **fields)
-    detect(project_id, [flag["statement_id"]])
+        db.update_flag(project_id, flag_id, answer=answer_text, status="resolved", resolved_by=user.email,
+                       resolved_at=db.now(), suggested_fix=flag["suggested_fix"].replace(ANSWER_SLOT, answer_text.rstrip(".")))
+        detect(project_id, [flag["statement_id"]])
+        return view(db.get_flag(project_id, flag_id))
+    db.update_flag(project_id, flag_id, answer=answer_text)
+    statement = db.get_statement(project_id, flag["statement_id"])
+    related = db.get_statement(project_id, flag["related_statement_id"]) if flag["related_statement_id"] else None
+    try:
+        text = rewrite(statement["text"], flag, answer_text, related and related["text"])
+    except httpx.HTTPError as e:
+        raise HTTPException(503, f"Your answer is saved, but the rewrite could not be written: {e}. Try again, or edit "
+                                 "the requirement yourself.") from e
+    db.update_flag(project_id, flag_id, suggested_fix=text)
     return view(db.get_flag(project_id, flag_id))
 
 

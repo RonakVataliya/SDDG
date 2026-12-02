@@ -78,6 +78,22 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
       })
       if (error) throw mapError(error)
     },
+    async signOut() {
+      // 'global' revokes the refresh token on the server, not just the local copy.
+      await client.auth.signOut({ scope: 'global' })
+    },
+    async resendVerification(email) {
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: verifyRedirectUrl() },
+      })
+      if (error) throw mapError(error)
+    },
+    async handleUnauthorized() {
+      await client.auth.signOut({ scope: 'local' })
+    },
+  }
 }
 
 /* ---------------- Mock (until BE hand-off H4) ---------------- */
@@ -139,6 +155,16 @@ export function mockAdapter(): AuthAdapter {
     async signInWithGoogle() {
       throw new AuthError('Google sign-in is unavailable in demo mode.')
     },
+    async signOut() {
+      write(SESSION_KEY, null)
+      emit(null)
+    },
+    async resendVerification() {},
+    async handleUnauthorized() {
+      write(SESSION_KEY, null)
+      emit(null)
+    },
+  }
 }
 
 /** Mock-only: what clicking the emailed link would do. Used by the verify-email screen's dev shortcut. */

@@ -9,6 +9,7 @@ import {
   type Diagram,
   type DesignKind,
   type DiagramType,
+  type FlowKind,
   type InvitationCreate,
   type ItemCategory,
   type Job,
@@ -36,6 +37,7 @@ export const keys = {
   requirementCoverage: (id: string) => ['projects', id, 'coverage'] as const,
   stories: (id: string) => ['projects', id, 'stories'] as const,
   design: (id: string) => ['projects', id, 'design'] as const,
+  useCases: (id: string) => ['projects', id, 'use-cases'] as const,
   diagram: (id: string) => ['diagrams', id] as const,
   diagramImage: (id: string) => ['diagrams', id, 'png'] as const,
   diagramStyle: (id: string) => ['diagrams', id, 'style'] as const,
@@ -277,6 +279,65 @@ export function useConfirmDesignSection(projectId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) }) // confirming the decomposition stores its package diagram
       return qc.invalidateQueries({ queryKey: keys.design(projectId) })
+    },
+  })
+}
+
+/* ---------- use case descriptions (Analysis stage) ---------- */
+
+export function useUseCases(projectId: string) {
+  return useQuery({
+    queryKey: keys.useCases(projectId),
+    queryFn: () => unwrap(api.GET('/projects/{project_id}/use-cases', projectPath(projectId))),
+  })
+}
+
+/** Polls the flows job and refreshes the use cases and the Tests drafts built from them once it finishes. */
+export function useUseCaseJob(projectId: string, jobId: string | null | undefined) {
+  const qc = useQueryClient()
+  const job = useJob(jobId)
+  const done = job.data && !isActive(job.data)
+  useEffect(() => {
+    if (!done) return
+    void qc.invalidateQueries({ queryKey: keys.useCases(projectId) })
+    void qc.invalidateQueries({ queryKey: keys.testRequirements(projectId) })
+  }, [done, projectId, qc])
+  return job
+}
+
+export function useStartUseCaseFlows(projectId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (names?: string[]) =>
+      unwrap(api.POST('/projects/{project_id}/use-cases/flow-jobs', { ...projectPath(projectId), body: { names } })),
+    onSuccess: (job) => {
+      qc.setQueryData(keys.job(job.id), job)
+      void qc.invalidateQueries({ queryKey: keys.useCases(projectId) })
+    },
+  })
+}
+
+type FlowChange =
+  | { action: 'add'; use_case: string; kind: FlowKind; text: string; at_step: number | null }
+  | { action: 'edit'; id: string; kind: FlowKind; text: string; at_step: number | null }
+  | { action: 'delete'; id: string }
+
+/** Add, edit or delete one flow; the server answers with every use case (and rebuilds the Tests drafts). */
+export function useChangeUseCaseFlow(projectId: string) {
+  const qc = useQueryClient()
+  const flowPath = (id: string) => ({ params: { path: { project_id: projectId, flow_id: id } } })
+  return useMutation({
+    mutationFn: (c: FlowChange) =>
+      unwrap(
+        c.action === 'add'
+          ? api.POST('/projects/{project_id}/use-cases/flows', { ...projectPath(projectId), body: { use_case: c.use_case, kind: c.kind, text: c.text, at_step: c.at_step } })
+          : c.action === 'edit'
+            ? api.PATCH('/projects/{project_id}/use-cases/flows/{flow_id}', { ...flowPath(c.id), body: { kind: c.kind, text: c.text, at_step: c.at_step } })
+            : api.DELETE('/projects/{project_id}/use-cases/flows/{flow_id}', flowPath(c.id)),
+      ),
+    onSuccess: (list) => {
+      qc.setQueryData(keys.useCases(projectId), list)
+      void qc.invalidateQueries({ queryKey: ['projects', projectId, 'tests'] })
     },
   })
 }

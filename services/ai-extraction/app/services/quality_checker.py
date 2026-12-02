@@ -230,7 +230,11 @@ def analyze_requirements(requirements: List[RequirementInput] | List[Dict[str, A
             flags.extend(detect_ambiguity(req_id, text) + detect_incompleteness(req_id, text))
 
     flags.extend(detect_conflict_pairs(requirements))
+    return respond(flags)
 
+
+def respond(flags: List[QualityFlag], reviewed: bool = False) -> QualityCheckResponse:
+    """The response for these flags: duplicates removed, the overview and the count per type."""
     unique_flags, seen = [], set()
     for flag in flags:
         key = (flag.requirement_id, str(flag.type), flag.message, tuple(sorted(flag.related_requirement_ids)))
@@ -247,8 +251,8 @@ def analyze_requirements(requirements: List[RequirementInput] | List[Dict[str, A
             if pair_key in seen_conflict_pairs:
                 continue
             seen_conflict_pairs.add(pair_key)
-        if category_name in summary:
-            summary[category_name] += 1
+        summary[category_name] += 1  # the summary has a key for each of the three flag types
         overview.append(f"{', '.join([flag.requirement_id, *flag.related_requirement_ids])}: {category_name}")
 
-    return QualityCheckResponse(overview=overview, total_flags=len(unique_flags), summary=summary, flags=unique_flags)
+    return QualityCheckResponse(overview=overview, total_flags=len(unique_flags), summary=summary, flags=unique_flags,
+                                reviewed=reviewed)

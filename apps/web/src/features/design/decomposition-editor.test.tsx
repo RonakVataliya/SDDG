@@ -64,13 +64,13 @@ describe('Subsystem decomposition', () => {
     await seedDecomposition({ goalsConfirmed: false })
     const user = userEvent.setup()
     renderApp('/projects/pr_1/design')
-    const tab = await screen.findByRole('tab', { name: /Subsystem decomposition/ })
+    const tab = await screen.findByRole('tab', { name: /^Subsystem decomposition/ })
     expect(tab).toBeDisabled()
     expect(within(tab).getByText('Confirm Design goals first.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Confirm' }))
-    await waitFor(() => expect(screen.getByRole('tab', { name: /Subsystem decomposition/ })).toBeEnabled())
-    await user.click(screen.getByRole('tab', { name: /Subsystem decomposition/ }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: /^Subsystem decomposition/ })).toBeEnabled())
+    await user.click(screen.getByRole('tab', { name: /^Subsystem decomposition/ }))
     expect(screen.getByRole('tab', { name: 'Subsystem decomposition', selected: true })).toBeInTheDocument()
     expect(await within(screen.getByRole('tabpanel')).findByText('Empty')).toBeInTheDocument()
   })
@@ -174,18 +174,12 @@ describe('Subsystem decomposition', () => {
     expect(list).toContainEqual(expect.objectContaining({ type: 'package', title: 'Library system · Package' }))
   })
 
-  it('shows cohesion and coupling from the saved derived values, a dash when there is none', async () => {
+  it('states the three-tier style instead of offering a choice, and has no cohesion table', async () => {
     await seedDecomposition({ subsystems: THREE })
-    const row = (getDb().design as Record<string, Record<string, { derived: Record<string, unknown> }>>).pr_1.decomposition
-    row.derived.cohesion = 0.42
-    row.derived.subsystems = [{ id: 'ui', cohesion: null, coupling: 1 }, { id: 'logic', cohesion: 0.67, coupling: 2 }, { id: 'store', cohesion: 1, coupling: 3 }]
-    save()
     renderApp('/projects/pr_1/design?tab=decomposition')
-    const metrics = await screen.findByRole('region', { name: 'Cohesion and coupling' })
-    expect(within(metrics).getByText('0.42')).toBeInTheDocument()
-    const cells = (name: string) => within(within(metrics).getByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map((c) => c.textContent)
-    expect(cells('User interface')).toEqual(['—', '1'])
-    expect(cells('Lending')).toEqual(['0.67', '2'])
+    expect(await screen.findByText('Architectural style: Three-tier.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Architectural style')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Cohesion and coupling' })).not.toBeInTheDocument()
   })
 })
 
@@ -200,12 +194,12 @@ describe('Package diagrams elsewhere', () => {
     expect(within(list).getByText('Package')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Move elements' })).toBeDisabled()
     expect(screen.queryByLabelText('Describe a change to the diagram')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Design step/ })).toHaveAttribute('href', '/projects/pr_1/design?tab=decomposition')
+    expect(screen.getByRole('link', { name: 'Change it in Design' })).toHaveAttribute('href', '/projects/pr_1/design?tab=decomposition')
     viewer.unmount()
 
     renderApp('/projects/pr_1/generate')
-    const types = await screen.findByRole('group', { name: 'Diagram types' })
-    expect(within(types).queryByRole('checkbox', { name: /Package/ })).not.toBeInTheDocument()
+    await screen.findByRole('group', { name: /Functional model/ })
+    expect(screen.queryByRole('checkbox', { name: /Package/ })).not.toBeInTheDocument()
     expect(within(await screen.findByRole('list', { name: 'Your diagrams' })).getByRole('link', { name: /Package/ })).toBeInTheDocument()
   })
 })

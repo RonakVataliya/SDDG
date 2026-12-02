@@ -129,6 +129,36 @@ def test_layout_repairs_fragments_and_drops_dangling_messages():
     assert "ghostly" not in source and "duplicate id" not in source and "never" not in source
 
 
+
+def test_layout_keeps_every_valid_step_in_order():
+    spec = make_spec()
+    spec.participants.append(SequenceParticipant(id="PT-004", name="Unused"))
+    spec.steps = [
+        SequenceStep(kind=StepKind.PAR, branches=[SequenceBranch(messages=[msg("M-010", "PT-001", "PT-002", "a")])]),
+        SequenceStep(message=msg("M-011", "PT-002", "PT-003", "b")),
+        SequenceStep(kind=StepKind.OPT, branches=[SequenceBranch(condition="c1", messages=[msg("M-012", "PT-002", "PT-001", "c")]),
+                                                  SequenceBranch(condition="c2", messages=[msg("M-013", "PT-001", "PT-002", "d")])]),
+        SequenceStep(kind=StepKind.ALT, branches=[SequenceBranch(condition="none left", messages=[])]),
+        SequenceStep(message=msg("M-014", "PT-001", "PT-002", "e")),
+    ]
+    d = prepare(spec)
+    assert d.system == "Canteen"
+    assert [p.id for p in d.participants] == ["PT-001", "PT-002", "PT-003"]  # one nobody talks to is left out
+    assert [(b.kind, b.message.id if b.message else [(c, [m.id for m in ms]) for c, ms in b.branches])
+            for b in d.blocks] == [
+        (StepKind.MESSAGE, "M-010"),
+        (StepKind.MESSAGE, "M-011"),
+        (StepKind.OPT, [("c1", ["M-012", "M-013"])]),  # an opt with two branches becomes one
+        (StepKind.MESSAGE, "M-014"),  # after a fragment left empty
+    ]
+
+
+def test_layout_explains_an_empty_diagram():
+    with pytest.raises(EmptyDiagramError) as empty:
+        prepare(SequenceSpec(system="x", participants=[SequenceParticipant(id="PT-1", name="a")]))
+    assert str(empty.value) == ("The sequence diagram has no messages to draw. "
+                                "Approve at least one interaction and try again.")
+
 def test_validation_messages():
     spec = make_spec()
     spec.participants.append(SequenceParticipant(id="PT-009", name="Idle"))

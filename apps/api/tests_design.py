@@ -23,7 +23,7 @@ os.environ['DEV_AUTH_BYPASS'] = 'true'
 from fastapi.testclient import TestClient  # noqa: E402
 import routers.integrated as integrated  # noqa: E402
 import tests_integration  # noqa: E402
-from core import db  # noqa: E402
+from core import db, reporting  # noqa: E402
 from core.crypto import PREFIX  # noqa: E402
 from main import app  # noqa: E402
 from routers import design  # noqa: E402
@@ -41,9 +41,11 @@ GOALS = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(GOALS)
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'services/ai-extraction'))  # decomposition uses its escaping
 from app.design.decomposition import derive_decomposition  # noqa: E402
+from app.design.object_design import derive_object_design  # noqa: E402
 
-DERIVE = {'goals': lambda content, model: GOALS.derive_goals(content), 'decomposition': derive_decomposition}
-AI = {'goals': 0, 'derive': 0, 'down': False, 'decompose': [], 'kroki_down': False}
+DERIVE = {'goals': lambda content, model: GOALS.derive_goals(content), 'decomposition': derive_decomposition,
+          'object_design': derive_object_design}
+AI = {'goals': 0, 'derive': 0, 'down': False, 'decompose': [], 'object_design': [], 'kroki_down': False}
 
 
 def unavailable(url):
@@ -75,6 +77,14 @@ class FakeDesignAI(tests_integration.FakeAIClient):
                 subsystem('booking', 'Booking', 2, ['Patient', 'Appointment'], sids=ids[:2],
                           description=f'{SECRET} books appointments.'),
             ], 'errors': [], 'metadata': {}})
+        if url.endswith('/design/object-design'):
+            AI['object_design'].append(body)
+            return tests_integration.FakeResponse({'nodes': [
+                {'id': 'browser', 'name': 'Web browser', 'kind': 'execution_environment', 'subsystem_ids': ['ui']},
+                {'id': 'server', 'name': 'App server', 'kind': 'device', 'subsystem_ids': ['loans', 'ghost']},
+            ], 'links': [{'source': 'browser', 'target': 'server', 'label': 'HTTPS'}],
+                'reuse': [{'subsystem_id': 'loans', 'component': 'Stripe SDK', 'pattern': 'Adapter',
+                           'mechanism': 'delegation'}], 'errors': [], 'metadata': {}})
         if '/plantuml/' in url and AI['kroki_down']:
             raise integrated.httpx.ConnectError('Kroki is down', request=integrated.httpx.Request('POST', url))
         return await super().post(url, **kwargs)
@@ -428,6 +438,126 @@ def check_decomposition(c):
     assert section(c, pid, 'decomposition')['stale']
 
 
+def check_object_design(c):
+    """System design additions (architectural style, goal trade-offs) and the Object design section: deployment nodes,
+    reuse notes and the component and deployment diagrams drawn from the subsystems when it is confirmed."""
+    pid = c.post(f'{API}/projects', headers=H, json={'name': 'Library'}).json()['id']
+    d = f'{API}/projects/{pid}/design'
+    (r1,) = db.insert_statements(pid, [{'text': 'Members borrow books.'}])
+    assert c.post(f'{API}/projects/{pid}/confirmation', headers=H).status_code == 201
+    put = lambda kind, content: c.put(f'{d}/{kind}', headers=H, json={'content': content})  # noqa: E731
+
+    # Goal trade-offs (Lecture 24): optional, one side of a known pair, a reason of at most 300 characters.
+    goal = [{'name': 'Low cost', 'reason': '', 'statement_ids': [r1]}]
+    for bad, detail in (([{'pair': 'Cost vs. Speed', 'chosen': 'Cost'}], 'Unknown trade-off: Cost vs. Speed.'),
+                        ([{'pair': 'Cost vs. Robustness', 'chosen': 'Speed'}], 'Choose one side of Cost vs. Robustness.'),
+                        ([{'pair': 'Cost vs. Robustness', 'chosen': 'Cost', 'reason': 'x' * 301}],
+                         'A reason can be at most 300 characters.'),
+                        ([{'pair': 'Cost vs. Robustness', 'chosen': 'Cost'}] * 2,
+                         'Each trade-off can be decided only once: Cost vs. Robustness.'),
+                        ('nope', 'The design goals are not in the expected form.')):
+        r = put('goals', {'goals': goal, 'trade_offs': bad})
+        assert (r.status_code, r.json()) == (422, {'detail': detail}), r.text
+    assert put('goals', {'goals': goal}).json()['content']['trade_offs'] == []  # older goals have none
+    saved = put('goals', {'goals': goal, 'trade_offs': [{'pair': 'Cost vs. Robustness', 'chosen': 'Cost',
+                                                         'reason': ' A school budget. '}]}).json()
+    assert saved['content']['trade_offs'] == [{'pair': 'Cost vs. Robustness', 'chosen': 'Cost', 'reason': 'A school budget.'}]
+    assert c.post(f'{d}/goals/confirm', headers=H).status_code == 200
+
+    # Architectural style: optional (older decompositions have none), one of the Lecture 24 styles, in the title.
+    subsystems = [subsystem('ui', 'Web UI', 1, depends_on=['loans'], sids=[r1]),
+                  subsystem('loans', 'Loans', 2, sids=[r1])]
+    r = put('decomposition', {'architecture': 'closed', 'style': 'blockchain', 'subsystems': subsystems})
+    assert (r.status_code, r.json()) == (422, {'detail': 'Unknown architectural style: blockchain.'}), r.text
+    assert put('decomposition', {'architecture': 'closed', 'subsystems': subsystems}).json()['content']['style'] is None
+    saved = put('decomposition', {'architecture': 'closed', 'style': 'three_tier', 'subsystems': subsystems}).json()
+    assert 'Architectural style: Three-tier' in saved['derived']['package_diagram']
+    assert section(c, pid, 'object_design')['locked']
+    assert c.post(f'{d}/decomposition/confirm', headers=H).status_code == 200
+
+    # The AI draft of the object design gets the confirmed subsystems, the style and the requirements; the API's own
+    # check runs on what comes back (an unknown subsystem is dropped).
+    job = c.post(f'{d}/object_design/draft-jobs', headers=H)
+    assert job.status_code == 202 and job.json()['kind'] == 'design_object_design', job.text
+    assert c.get(f'{API}/jobs/{job.json()["id"]}', headers=H).json()['status'] == 'succeeded'
+    sent = AI['object_design'][-1]
+    assert (sent['style'], sent['architecture']) == ('three_tier', 'closed')
+    assert [s['id'] for s in sent['subsystems']] == ['ui', 'loans'] and 'statement_ids' not in sent['subsystems'][0]
+    assert [r['id'] for r in sent['requirements']] == [r1]
+    drafted = section(c, pid, 'object_design')
+    assert drafted['status'] == 'draft' and drafted['content'] == {
+        'nodes': [{'id': 'browser', 'name': 'Web browser', 'kind': 'execution_environment', 'subsystem_ids': ['ui']},
+                  {'id': 'server', 'name': 'App server', 'kind': 'device', 'subsystem_ids': ['loans']}],
+        'links': [{'source': 'browser', 'target': 'server', 'label': 'HTTPS'}],
+        'reuse': [{'subsystem_id': 'loans', 'component': 'Stripe SDK', 'pattern': 'Adapter', 'mechanism': 'delegation'}]}
+    assert drafted['derived']['warnings'] == []
+
+    # Its content is checked by hand too; unknown subsystems are dropped.
+    node = lambda nid='pc', **kw: {'id': nid, 'name': 'Librarian PC', 'kind': 'device', 'subsystem_ids': ['ui'], **kw}  # noqa: E731
+    for bad, detail in (({'nodes': 'x'}, 'The object design is not in the expected form.'),
+                        ({'nodes': [node()] * 21}, 'Define at most 20 nodes.'),
+                        ({'nodes': [node('PC!')]}, 'A node id must be a short slug: lowercase letters, digits and hyphens.'),
+                        ({'nodes': [node(kind='cloud')]}, 'A node is a device or an execution environment, with a list of subsystems.'),
+                        ({'nodes': [node(name='')]}, 'A node name must be 1 to 80 characters.'),
+                        ({'nodes': [node(), node()]}, 'Each node id can be used only once: pc.'),
+                        ({'nodes': [node()], 'links': [{'source': 'pc', 'target': 'pc'}]},
+                         'A link joins two different nodes of this deployment.'),
+                        ({'nodes': [node()], 'reuse': [{'subsystem_id': 'ui', 'mechanism': 'copying'}]},
+                         'Reuse is by inheritance or delegation.'),
+                        ({'nodes': [node()], 'reuse': [{'subsystem_id': 'ui'}] * 2}, 'One reuse note per subsystem: ui.')):
+        r = put('object_design', bad)
+        assert (r.status_code, r.json()) == (422, {'detail': detail}), (bad, r.text)
+    r = put('object_design', {'nodes': []})
+    assert r.status_code == 200 and r.json()['content'] == {'nodes': [], 'links': [], 'reuse': []}, r.text
+    r = c.post(f'{d}/object_design/confirm', headers=H)
+    assert (r.status_code, r.json()) == (422, {'detail': 'Add at least one node to the deployment diagram.'})
+    content = {'nodes': [node(subsystem_ids=['ui', 'ghost']),
+                         node('srv', name='App server', kind='execution_environment', subsystem_ids=[])],
+               'links': [{'source': 'pc', 'target': 'srv', 'label': ' HTTPS '}],
+               'reuse': [{'subsystem_id': 'loans', 'component': 'Stripe SDK', 'pattern': 'Adapter',
+                          'mechanism': 'delegation'}, {'subsystem_id': 'ghost'}]}
+    saved = put('object_design', content).json()
+    assert saved['content']['nodes'][0]['subsystem_ids'] == ['ui'] and saved['content']['links'][0]['label'] == 'HTTPS'
+    assert [r['subsystem_id'] for r in saved['content']['reuse']] == ['loans']
+    assert [w['subsystem_ids'] for w in saved['derived']['warnings']] == [['loans']]  # Loans runs on no node
+    assert 'component "Loans" as loans' in saved['derived']['component_diagram']
+
+    # Confirming draws both diagrams with Kroki; Kroki down refuses readably and stores nothing.
+    AI['kroki_down'] = True
+    r = c.post(f'{d}/object_design/confirm', headers=H)
+    AI['kroki_down'] = False
+    assert (r.status_code, r.json()) == (424, {'detail': "Couldn't confirm: the diagram renderer is unavailable for "
+                                                          "the component diagram. Try again in a minute."}), r.text
+    assert c.post(f'{d}/object_design/confirm', headers=H).status_code == 200
+    drawn = {x['type']: x for x in c.get(f'{API}/projects/{pid}/diagrams', headers=H).json()}
+    assert drawn['subsystem_component']['title'] == 'Library · Component'
+    assert drawn['deployment']['title'] == 'Library · Deployment'
+    deployment = c.get(f'{API}/diagrams/{drawn["deployment"]["id"]}', headers=H).json()
+    assert [(e['element_id'], e['statement_ids']) for e in deployment['elements']] == [('pc', [r1]), ('srv', [])]
+    for t in ('subsystem_component', 'deployment'):
+        r = c.get(f'{API}/diagrams/{drawn[t]["id"]}/layout', headers=H)
+        assert r.status_code == 422 and 'Arranging is not available' in r.json()['detail'], r.text
+
+    # Changing the subsystems makes the object design stale and sends it back to draft.
+    assert not section(c, pid, 'object_design')['stale']
+    put('decomposition', {'architecture': 'open', 'style': 'mvc', 'subsystems': subsystems[:1] + [
+        subsystem('loans', 'Loans and fines', 2, sids=[r1])]})
+    obj = section(c, pid, 'object_design')
+    assert obj['stale'] and obj['status'] == 'draft'
+
+    # The report has the design sections.
+    page = c.get(f'{API}/projects/{pid}/report.html', headers=H).text
+    for text in ('System design', 'Cost vs. Robustness', 'Architectural style</th><td>Model/View/Controller',
+                 'Object design', 'Librarian PC', 'Stripe SDK', 'Library · Deployment', 'Interface specification'):
+        assert text in page, text
+    # Without links, reuse or a style, the report leaves those parts out; a draft section is marked.
+    out = ''.join(reporting.design_html(str, {}, [], {
+        'decomposition': {'status': 'confirmed', 'derived': None, 'content': {'architecture': 'open', 'subsystems': []}},
+        'object_design': {'status': 'draft', 'content': {'nodes': [], 'links': [], 'reuse': []}}}))
+    assert 'Reuse' not in out and 'Communication links' not in out and '(draft)' in out and 'Architectural style</th><td>Three-tier' in out
+    assert 'passes every heuristic check' in out
+
+
 def main():
     original = integrated.httpx.AsyncClient
     integrated.httpx.AsyncClient = FakeDesignAI
@@ -435,6 +565,7 @@ def main():
         with TestClient(app) as client:
             check(client)
             check_decomposition(client)
+            check_object_design(client)
         print('design sections integration test passed')
     finally:
         integrated.httpx.AsyncClient = original

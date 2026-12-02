@@ -4,6 +4,10 @@ from app.rendering.escape import AliasMap, puml
 
 MAX_SUBSYSTEMS = 9  # 7 plus or minus 2
 MAX_LAYERS = 6  # 4 plus or minus 2
+# Lecture 24 architectural styles; same keys as the API's STYLES. The style is optional (older decompositions lack it).
+STYLES = {"client_server": "Client/server", "three_tier": "Three-tier", "four_tier": "Four-tier",
+          "peer_to_peer": "Peer-to-peer", "repository": "Repository", "mvc": "Model/View/Controller",
+          "pipes_and_filters": "Pipes and filters"}
 
 
 def _score(internal, crossing):
@@ -16,12 +20,15 @@ def _name(text):
     return f"&#{ord(name[0])};{name[1:]}" if name[:1] in ":(" else name
 
 
-def package_diagram(subsystems, edges, layer):
+def package_diagram(subsystems, edges, layer, style=None):
     """One package per subsystem inside a package per layer, top layer first; a dependency arrow per depends_on edge,
-    an upward one in red and written reversed so the layer it points at stays on top."""
+    an upward one in red and written reversed so the layer it points at stays on top. The architectural style, when
+    chosen, is the title."""
     alias = AliasMap("s")
     layers = sorted(set(layer.values()))
     lines = ["@startuml", "skinparam shadowing false", "hide empty members"]
+    if style in STYLES:
+        lines += ["title", f"Architectural style: {STYLES[style]}", "end title"]
     layer_alias = {n: alias(f"\0layer {n}") for n in layers}  # taken first: "layer_<n>", never a subsystem's alias
     for n in layers:
         lines.append(f'package "Layer {n}" as {layer_alias[n]} {{')
@@ -101,5 +108,5 @@ def derive_decomposition(content, model=None):
                        for i in by_id],
         "cohesion": _score(sum(internal.values()), sum(crossing.values()) // 2),
         "warnings": warnings,
-        "package_diagram": package_diagram(subsystems, edges, layer),
+        "package_diagram": package_diagram(subsystems, edges, layer, content.get("style")),
     }

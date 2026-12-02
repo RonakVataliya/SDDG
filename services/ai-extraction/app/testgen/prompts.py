@@ -15,9 +15,7 @@ For EACH requirement in the input, return one entry with its requirement_id and:
    Use snake_case names. Only use limits the requirement states; never invent a number.
    Do NOT list equivalence classes or boundary values: code works those out from the conditions.
 
-3. flows: one basic flow (the main success path, one sentence) and at most two alternate flows (realistic ways the
-   main path does not happen, e.g. "The slot is taken by another patient first; the patient is asked to pick
-   another slot").
+3. flows: leave empty. Flows are written per use case in the Analysis stage (USE_CASE_FLOWS_SYSTEM_PROMPT).
 
 4. performance_targets: only for a measurable non-functional target stated in the requirement, e.g.
    "loads in under 2 seconds with 50 receptionists" -> measure "appointment list load time", limit 2, unit "s",
@@ -62,3 +60,49 @@ def format_cases(cases) -> str:
             f"technique: {c.technique} ({c.kind})\ntest data: {data}\nexpected outcome: {c.expected_outcome or 'none'}"
         )
     return "\n\n".join(blocks)
+
+
+
+USE_CASE_FLOWS_SYSTEM_PROMPT = """You write use case descriptions (IT314: one primary scenario and its secondary scenarios).
+Each input use case has a name, the actors who take part and the requirements it realises. For EACH use case return
+its name, exactly as given, and:
+- preconditions: 1 to 3 things that must be true before it starts ("The customer is logged in").
+- basic_flow: the primary scenario, the normal course of events, as 3 to 9 numbered steps that alternate between an
+  actor and the system. Each step is ONE short sentence that starts with who acts: an actor's name or "The system"
+  ("The customer inserts a card", "The system asks for a PIN").
+- alternate_flows: at most 2. An alternative meets the goal of the use case by a different sequence of steps
+  ("The customer pays with a voucher").
+- exception_flows: at most 1. An exception handles a condition that differs from the norm: an invalid input or a
+  failure ("The card is not valid").
+  Each alternate or exception flow gives at_step, the number of the basic-flow step where it starts; condition, what
+  is different at that step, one short sentence; and steps, 1 to 4 sentences of what happens then ("The system ejects
+  the card"), ending in how the use case ends or which step it goes back to.
+- postconditions: 1 to 3 things that are true when the basic flow ends ("The sale is recorded").
+Write only about this use case, in the requirements' own words. When several actors can do a step, write "The
+user" (or name the one actor who does it). Alternate and exception flows come only from what the requirements say,
+or from an obvious wrong input or failure at that step (wrong password, item out of stock, service not answering).
+Never invent a feature, a new way of doing something (fingerprint, two-factor code, SMS), a role, or a rule or limit
+(three attempts, a time-out) that the requirements do not mention. Return every use case you were given, once, and
+nothing else.
+
+Example input:
+use case: Withdraw cash
+actors: Customer
+requirement R-001: The customer withdraws cash with a card and a PIN.
+Example output:
+{"use_cases": [{"name": "Withdraw cash",
+ "preconditions": ["The ATM has cash."],
+ "basic_flow": ["The customer inserts a card.", "The system asks for the PIN.", "The customer enters the PIN.",
+   "The system checks that the PIN is valid.", "The system asks for the amount.", "The customer enters the amount.",
+   "The system gives the cash and returns the card."],
+ "alternate_flows": [{"at_step": 6, "condition": "The customer asks for a receipt.",
+   "steps": ["The system prints a receipt.", "Back to step 7."]}],
+ "exception_flows": [{"at_step": 4, "condition": "The PIN is not valid.", "steps": ["The system ejects the card."]}],
+ "postconditions": ["The customer has the cash and the card."]}]}"""
+
+
+def format_use_cases(use_cases) -> str:
+    return "\n\n".join(
+        f"use case: {u.name}\nactors: {', '.join(u.actors) or 'none'}\n"
+        + "\n".join(f"requirement {r.id}: {r.text}" for r in u.requirements)
+        for u in use_cases)

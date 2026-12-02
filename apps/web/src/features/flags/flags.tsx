@@ -229,6 +229,11 @@ function FlagCard({ projectId, canEdit, flag: f, text, related }: { projectId: s
               <MessageSquareIcon className="mt-0.5 size-3.5 shrink-0" /> {f.question}
             </p>
           )}
+          {f.answer && (
+            <p className="mt-2 rounded-lg bg-paper px-3 py-2 text-[13px]">
+              <b>Your answer:</b> {f.answer}
+            </p>
+          )}
           <label htmlFor={`answer-${f.id}`} className="sr-only">
             Your answer
           </label>
@@ -237,7 +242,7 @@ function FlagCard({ projectId, canEdit, flag: f, text, related }: { projectId: s
             value={answer}
             maxLength={MAX_ANSWER}
             onChange={(e) => setAnswer(e.target.value)}
-            placeholder="Type your answer. The requirement text stays as is."
+            placeholder="Type your answer. The AI rewrites the requirement with it for you to check."
             className="mt-2 min-h-16 text-[13.5px]"
           />
           <div className="mt-2 flex items-center gap-2">
@@ -251,8 +256,8 @@ function FlagCard({ projectId, canEdit, flag: f, text, related }: { projectId: s
               disabled={!answer.trim() || !!pending}
               onClick={() => act.mutate({ kind: 'answer', flagId: f.id, answer: answer.trim() })}
             >
-              {pending === 'answer' && <Spinner label="Saving" />}
-              Save answer &amp; resolve
+              {pending === 'answer' ? <Spinner label="Rewriting" /> : <WandSparklesIcon />}
+              Rewrite with my answer
             </Button>
           </div>
 
@@ -274,7 +279,7 @@ function FlagCard({ projectId, canEdit, flag: f, text, related }: { projectId: s
               </div>
             </div>
           ) : (
-            <p className="mt-4 text-[12px] text-slate">No automatic fix for this one. Answer the question, or mark it resolved.</p>
+            <p className="mt-4 text-[12px] text-slate">No suggested rewrite yet. Answer the question to get one, or mark it resolved.</p>
           )}
           <Button variant="link" size="sm" className="mt-3 text-ink-2" disabled={!!pending} onClick={() => act.mutate({ kind: 'resolve', flagId: f.id })}>
             Mark resolved without changes

@@ -1,4 +1,3 @@
-from time import perf_counter
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -60,7 +59,6 @@ async def render(request: RenderRequest) -> RenderResult:
     the result.
     """
     kroki = get_kroki_service()
-    start = perf_counter()
     try:
         svg, duration = await run_in_threadpool(kroki.render_svg, request.plantuml_source, "plantuml")
         return RenderResult(svg=svg, render_duration_seconds=duration)

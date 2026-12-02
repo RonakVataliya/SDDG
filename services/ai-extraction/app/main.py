@@ -6,6 +6,8 @@ and to be mounted into a larger backend later by importing `extraction_router`
 and `health_router` and calling `app.include_router(...)` on your own
 FastAPI app -- see README.md "Integrating into your backend".
 """
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -35,7 +37,15 @@ logger = get_logger("main")
 
 settings = get_settings()
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await on_startup()  # defined below; runs once when the server starts
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     version="0.1.0",
     description=(
@@ -94,7 +104,6 @@ async def ai_busy(_: Request, exc: AIBusy) -> JSONResponse:
                         content={"detail": f"Waiting for AI capacity, about {seconds} s.", "code": "ai_busy", "retry_after": seconds})
 
 
-@app.on_event("startup")
 async def on_startup() -> None:
     if not settings.INTERNAL_API_KEY:
         logger.error("startup_error: INTERNAL_API_KEY is not set; every endpoint except /health answers 503.")

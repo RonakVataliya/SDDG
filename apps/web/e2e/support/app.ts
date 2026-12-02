@@ -35,6 +35,7 @@ export async function signIn(page: Page, email = 'tester@sddg.test') {
       sessionStorage.setItem('e2e.seeded', '1')
       localStorage.setItem('sddg.mock.users', JSON.stringify([{ email, password, verified: true }]))
       localStorage.setItem('sddg.mock.session', JSON.stringify({ email, accessToken: `mock-token:${email}` }))
+      localStorage.setItem('sddg.menu', 'open') // the top bar's menu open, as left by an earlier visit
     },
     { email, password: PASSWORD },
   )
@@ -80,8 +81,8 @@ export async function confirmRequirements(page: Page, count = REQUIREMENT_COUNT)
 
 /** From a confirmed project: generates the Use Case diagram and waits for the viewer to open it. */
 export async function generateUseCase(page: Page) {
-  await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Choose diagrams/ }).click()
-  await expect(page.getByRole('heading', { name: 'Choose diagrams' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Analysis/ }).click()
+  await expect(page.getByRole('heading', { name: 'Analysis model' })).toBeVisible()
   await page.getByRole('button', { name: 'Extract & draw Use Case diagram' }).click()
   await page.getByRole('dialog', { name: 'Generate these diagrams?' }).getByRole('button', { name: 'Start generating' }).click()
   await expect(page).toHaveURL(/\/diagrams\/dg_/, { timeout: 30_000 })
@@ -103,5 +104,5 @@ export async function projectWithDiagram(page: Page, name?: string) {
   return id
 }
 
-/** The project's area tabs (Tests, Design, Backlog, ...). */
+/** The project's areas that support every stage (Backlog, Building blocks, Search, ...). */
 export const areaNav = (page: Page) => page.getByRole('navigation', { name: 'Project areas' })

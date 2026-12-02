@@ -75,12 +75,14 @@ const GLYPHS: Record<DiagramType, React.ReactNode> = {
   ),
   state: (
     <>
-      <circle cx="20" cy="35" r="8" {...hot} />
-      <rect x="82" y="27" width="24" height="16" rx="7" {...hot} />
+      <circle cx="12" cy="35" r="5" fill="var(--ink)" />
       <g {...ink}>
-        <path d="M28 35h18m-6-4 6 4-6 4" />
-        <path d="M94 27V15H20v12" />
+        <path d="M17 35h11M60 35h14m-5-4 5 4-5 4M24 31l4 4-4 4M104 35h3" />
+        <rect x="74" y="25" width="30" height="20" rx="8" fill="var(--field)" />
+        <circle cx="112" cy="35" r="5" />
       </g>
+      <circle cx="112" cy="35" r="2.5" fill="var(--ink)" />
+      <rect x="28" y="25" width="32" height="20" rx="8" {...hot} />
     </>
   ),
   package: (
@@ -92,6 +94,26 @@ const GLYPHS: Record<DiagramType, React.ReactNode> = {
       </g>
       <path d="M72 22v-6h16v6" {...hot} />
       <rect x="72" y="22" width="38" height="30" rx="1" {...hot} />
+    </>
+  ),
+  subsystem_component: (
+    <>
+      <g {...ink}>
+        <rect x="8" y="20" width="36" height="28" rx="2" />
+        <path d="M44 34h12" />
+        <circle cx="60" cy="34" r="4" />
+        <path d="M70 26a8 8 0 0 1 0 16" />
+      </g>
+      <rect x="78" y="20" width="34" height="28" rx="2" {...hot} />
+    </>
+  ),
+  deployment: (
+    <>
+      <g {...ink}>
+        <path d="M8 24l6-6h30v28l-6 6M8 24h30v28H8zM38 24l6-6" />
+        <path d="M38 38h28" />
+      </g>
+      <path d="M66 24l6-6h40v28l-6 6M66 24h40v28H66zM106 24l6-6" {...hot} />
     </>
   ),
 }

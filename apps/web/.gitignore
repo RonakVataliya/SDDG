@@ -6,3 +6,7 @@ dist
 # Playwright GUI test reports
 reports/playwright/
 reports/playwright-results/
+
+# Stryker mutation test reports and work folder
+reports/stryker/
+.stryker-tmp/

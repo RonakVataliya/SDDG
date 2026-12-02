@@ -1,16 +1,33 @@
 import type { DiagramType } from '@/api/client'
 
-export const DIAGRAM_TYPES: { value: DiagramType; label: string; shows: string; available: boolean }[] = [
-  { value: 'use_case', label: 'Use Case', shows: 'Actors and what they can do in the system', available: true },
-  { value: 'class', label: 'Class', shows: 'Entities, their attributes and relationships', available: true },
-  { value: 'activity', label: 'Activity', shows: 'Process flow with decisions', available: true },
-  { value: 'state', label: 'State', shows: 'Entity states and the events that trigger transitions', available: true },
-  { value: 'sequence', label: 'Sequence', shows: 'Who talks to whom, in order', available: true },
-  { value: 'dfd', label: 'Data Flow (DFD)', shows: 'Processes, flows, stores and external entities', available: true },
-  { value: 'component', label: 'Component', shows: 'System parts and their interfaces', available: true },
-  // Drawn when the subsystem decomposition is confirmed in the Design step; never generated here.
-  { value: 'package', label: 'Package', shows: 'Subsystems by layer, from the Design step', available: true },
+/** Lecture 24's analysis model: functional, dynamic and object; "extra" are kept but outside the course workflow;
+ *  "design" diagrams are drawn from the Design stage, never generated here. */
+export type DiagramGroup = 'functional' | 'dynamic' | 'object' | 'extra' | 'design'
+export const GROUPS: { id: DiagramGroup; label: string }[] = [
+  { id: 'functional', label: 'Functional model' },
+  { id: 'dynamic', label: 'Dynamic model' },
+  { id: 'object', label: 'Object model' },
 ]
+
+export const DIAGRAM_TYPES: { value: DiagramType; label: string; shows: string; available: boolean; group: DiagramGroup }[] = [
+  { value: 'use_case', label: 'Use Case', shows: 'Actors and what they can do in the system', available: true, group: 'functional' },
+  { value: 'sequence', label: 'Sequence', shows: 'Who talks to whom, in order', available: true, group: 'dynamic' },
+  { value: 'state', label: 'State', shows: 'States of the main object and the events that change them', available: true, group: 'dynamic' },
+  { value: 'activity', label: 'Activity', shows: 'Process flow with decisions', available: true, group: 'dynamic' },
+  { value: 'class', label: 'Class', shows: 'Entities, their attributes and relationships', available: true, group: 'object' },
+  { value: 'dfd', label: 'Data Flow (DFD)', shows: 'Processes, flows, stores and external entities', available: true, group: 'extra' },
+  { value: 'component', label: 'Component (from requirements)', shows: 'System parts and their interfaces, read from the requirements', available: true, group: 'extra' },
+  { value: 'package', label: 'Package', shows: 'Subsystems by layer, from System design', available: true, group: 'design' },
+  { value: 'subsystem_component', label: 'Component', shows: 'Subsystems with the interfaces they provide and require, from Object design', available: true, group: 'design' },
+  { value: 'deployment', label: 'Deployment', shows: 'Nodes and the subsystems that run on them, from Object design', available: true, group: 'design' },
+]
+
+/** Diagrams drawn from the design: where they are changed, instead of being edited in the viewer. */
+export const DRAWN_FROM: Partial<Record<DiagramType, { from: string; to: string; stage: string }>> = {
+  package: { from: 'the confirmed subsystem decomposition', to: '../design?tab=decomposition', stage: 'Design' },
+  subsystem_component: { from: 'the confirmed subsystems and their services', to: '../design?tab=object_design', stage: 'Design' },
+  deployment: { from: 'the confirmed deployment nodes', to: '../design?tab=object_design', stage: 'Design' },
+}
 
 export const typeLabel = Object.fromEntries(DIAGRAM_TYPES.map((t) => [t.value, t.label])) as Record<DiagramType, string>
 
@@ -23,7 +40,9 @@ export const NEEDS: Record<DiagramType, string[]> = {
   sequence: ['actors', 'entities', 'processes', 'interactions'],
   activity: ['processes'],
   component: ['processes', 'entities', 'relationships'],
-  package: [],
   state: ['processes'],
+  package: [],
+  subsystem_component: [],
+  deployment: [],
 }
 export const ALL_NODES = Object.keys(NODE_LABEL)

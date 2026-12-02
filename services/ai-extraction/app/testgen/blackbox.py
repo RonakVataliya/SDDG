@@ -86,9 +86,8 @@ def boundaries(c):
             values += [lo - s, lo, lo + s]
         if hi is not None:
             values += [hi - s, hi, hi + s]
-    else:
-        if lo is not None:
-            values += [lo - 1, lo] if lo > 0 else [lo]
+    else:  # a count: _limits gives it a lower limit of 0 when none is stated, so lo is always set
+        values += [lo - 1, lo] if lo > 0 else [lo]
         if hi is not None:
             values += [hi, hi + 1]
     unique = sorted({round(v, 6) for v in values})
@@ -104,6 +103,9 @@ def nominal(c):
         s = step_of(c)
         return _num(round(lo + ((hi - lo) / 2 // s) * s, 6))
     return _num(lo if lo is not None else hi if hi is not None else 0)
+
+
+FLOW_TITLE = {"basic": "Basic flow", "alternate": "Alternate", "exception": "Exception"}
 
 
 def build_drafts(conditions, flows=(), targets=(), criteria=()):
@@ -146,7 +148,9 @@ def build_drafts(conditions, flows=(), targets=(), criteria=()):
                     "covers": [f"EC:{c['name']}:{'low' if below else 'high'}", f"BVA:{c['name']}:{fmt(v)}"],
                 })
 
-    for c in sets:
+    for c in conditions:  # every set, including one that lists only invalid values
+        if c["kind"] != "set":
+            continue
         for bad in c.get("invalid_values") or []:
             drafts.append({
                 "title": f"{c['name']} = {bad} (not in the set) → rejected", "technique": "EC", "kind": "negative",
@@ -157,7 +161,7 @@ def build_drafts(conditions, flows=(), targets=(), criteria=()):
     for f in flows:
         basic = f["kind"] == "basic"
         drafts.append({
-            "title": f"{'Basic flow' if basic else 'Alternate'}: {f['text']}", "technique": "Flow",
+            "title": f"{FLOW_TITLE.get(f['kind'], 'Alternate')}: {f['text']}", "technique": "Flow",
             "kind": "positive" if basic else "negative", "priority": "high" if basic else "medium", "outcome": None,
             "test_data": {}, "covers": [f"Flow:{f['kind']}"],
         })

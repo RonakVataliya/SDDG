@@ -2,8 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { projectWithDiagram, signIn } from './support/app'
 
 const diagram = (page: Page, version = 1) => page.getByRole('img', { name: `Library system · Use Case, version ${version}` })
-/** A drawn shape. SVG shapes have no ARIA role, so they are found by the element id the viewer uses for tracing. */
-const shape = (page: Page, label: string) => page.locator('[data-element-id]').filter({ hasText: label }).first()
+/**
+ * A drawn shape's label. SVG shapes have no ARIA role, so they are found by the element id the viewer uses for
+ * tracing. Clicks go to the label: an actor is an unfilled stick figure, and Firefox hit-tests the empty middle
+ * of its box as the background.
+ */
+const shape = (page: Page, label: string) => page.locator('[data-element-id]').filter({ hasText: label }).first().locator('text')
 const versions = (page: Page) => page.getByRole('navigation', { name: 'Your diagrams' })
 
 test.beforeEach(async ({ page }) => {
@@ -29,7 +33,7 @@ test('zoom buttons enlarge, shrink and reset the drawing', async ({ page }) => {
 })
 
 test('clicking a shape shows the requirement it was traced to', async ({ page }) => {
-  await expect(page.getByText('Click a shape in the diagram to see the requirement it came from.')).toBeVisible()
+  await expect(page.getByText(/^Selected ·/)).toBeHidden() // nothing chosen yet
   await shape(page, 'Issue book').click()
 
   const side = page.getByRole('complementary')
@@ -122,7 +126,9 @@ test('style panel: a new colour theme is previewed and saved', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Clear preview' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  // "Save changes" is already enabled before the click, so it can't tell us the save finished. The preview is
+  // cleared only once the save succeeds, so wait for that before reloading.
+  await expect(page.getByRole('button', { name: 'Clear preview' })).toBeHidden()
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Colour theme' })).toHaveValue(/contrast/i)
   await expect(page.getByRole('combobox', { name: 'Layout direction' })).toHaveValue(/left|lr/i)

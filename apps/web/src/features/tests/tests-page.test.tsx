@@ -33,10 +33,10 @@ async function generate(user: ReturnType<typeof userEvent.setup>, refs: string[]
 }
 
 describe('Tests page', () => {
-  it('is step 5 of the project and opens on the Design tab', async () => {
+  it('is stage 5 of the project and opens on the Design tab', async () => {
     seedClinic()
     renderApp('/projects/pr_1/tests')
-    expect(await screen.findByRole('link', { name: /Tests/ })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Test cases/ })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('tab', { name: 'Design', selected: true })).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: 'Generate' })).not.toBeInTheDocument()
     expect(await screen.findByText('Pick requirements and generate')).toBeInTheDocument()

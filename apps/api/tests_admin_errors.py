@@ -100,6 +100,11 @@ def check(client):
     assert get(client, type='job').json()['errors'][0]['project_id'] == pid
     assert get(client, page=10_000).json()['errors'] == []
     assert get(client, type='nonsense').status_code == 422 and get(client, page=0).status_code == 422
+    # The web app can read the crash (CORS header for an allowed origin only), so it is not taken for a cold start.
+    seen = TestClient(app, raise_server_exceptions=False).get(f'/_boom_{TAG}/x', headers={'Origin': 'http://localhost:5173'})
+    assert seen.headers['access-control-allow-origin'] == 'http://localhost:5173'
+    other = TestClient(app, raise_server_exceptions=False).get(f'/_boom_{TAG}/x', headers={'Origin': 'https://evil.example'})
+    assert 'access-control-allow-origin' not in other.headers
 
 
 def main():

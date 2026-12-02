@@ -211,6 +211,26 @@ def test_draft_is_validated(monkeypatch):
         assert any(word in e for e in result.errors), word
 
 
+def test_draft_is_made_three_tier(monkeypatch):
+    # Five layers come back: the top is tier 1, the bottom tier 3, the three between tier 2. A call upward or one
+    # that skips the middle tier is dropped; calls within a tier or to the tier below stay.
+    out = DecompositionLLMOutput(architecture="open", subsystems=[
+        draft(id="ui", name="UI", layer=1, depends_on=["app", "db"]),
+        draft(id="app", name="App", layer=2, depends_on=["domain", "ui"]),
+        draft(id="domain", name="Domain", layer=3, depends_on=["rules", "db"]),
+        draft(id="rules", name="Rules", layer=4, depends_on=[]),
+        draft(id="db", name="Storage", layer=7, depends_on=[]),
+    ])
+    monkeypatch.setattr(svc, "get_ai_service", lambda: FakeAI(out))
+    result = svc.run_decomposition(DecomposeRequest(**REQUEST))
+    assert result.architecture == "closed"
+    assert [(s.id, s.layer, s.depends_on) for s in result.subsystems] == [
+        ("ui", 1, ["app"]), ("app", 2, ["domain"]), ("domain", 2, ["rules", "db"]), ("rules", 2, []), ("db", 3, [])]
+    assert [e for e in result.errors if "three-tier" in e] == [
+        "UI: dropped dependency 'db': three-tier calls go to the same or next tier",
+        "App: dropped dependency 'ui': three-tier calls go to the same or next tier"]
+
+
 def test_endpoints(monkeypatch):
     monkeypatch.setattr(svc, "get_ai_service", lambda: FakeAI(DRAFT))
     client = TestClient(app)

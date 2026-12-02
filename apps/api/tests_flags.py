@@ -36,10 +36,20 @@ class FakeAI(FakeAIClient):
 
 CALLS_ON_EVENT_LOOP = []
 CHECKER_CALLS = []
+SCOPES = []
+REWRITES = []
+AI = {"rewrite_down": False}
 
 
 def fake_checker(url, json, timeout, headers=None):
-    """Answers like the real quality checker (app/services/quality_checker.py)."""
+    """Answers like the real quality checker (app/services/quality_checker.py) and its rewrite."""
+    if url.endswith("/quality/rewrite"):
+        REWRITES.append(json)
+        if AI["rewrite_down"]:
+            raise httpx.ConnectError("down", request=httpx.Request("POST", url))
+        return httpx.Response(200, json={"text": f"Rewritten with: {json['answer']}"}, request=httpx.Request("POST", url))
+    assert json["review"] is True  # the API always asks for the AI review
+    SCOPES.append(json["scope"])
     CHECKER_CALLS.append([r["id"] for r in json["requirements"]])
     try:  # N4: the checker must never run on the event loop (it would block every other request)
         asyncio.get_running_loop()
@@ -114,12 +124,26 @@ def main():
             assert r["status"] == "resolved" and r["statement_text"] == "The system responds within 2 seconds."
             assert not [f for f in c.get(url + "?status=open", headers=H).json() if f["statement_ref"] == "R-001"]
 
-            # answering a flag saves the clarification, resolves the flag (text unchanged) and re-analyses it
+            # the whole project is reviewed after extraction (scope none); a fix re-checks only its requirement
+            assert SCOPES[0] is None and SCOPES[-1] == ["R-001"], SCOPES
+
+            # answering a flag saves the clarification and asks the AI to rewrite the requirement with it; if the AI
+            # cannot, the answer is still saved
+            AI["rewrite_down"] = True
+            r = c.post(f"{url}/{inc['id']}/answer", headers=H, json={"answer": "Draft"})
+            AI["rewrite_down"] = False
+            assert r.status_code == 503 and r.json()["detail"].startswith("Your answer is saved, but the rewrite"), r.text
+            assert next(f for f in c.get(url, headers=H).json() if f["id"] == inc["id"])["answer"] == "Draft"
+            # the rewrite becomes the flag's suggestion; the flag stays open and the text unchanged until it is applied
             before = len(CHECKER_CALLS)
-            r = c.post(f"{url}/{inc['id']}/answer", headers=H, json={"answer": "The system sends it"}).json()
-            assert len(CHECKER_CALLS) == before + 1  # re-analysed
-            assert r["answer"] == "The system sends it" and r["status"] == "resolved" and r["resolved_by"] == EMAIL
-            assert r["statement_text"] == "Must send a reminder."
+            r = c.post(f"{url}/{inc['id']}/answer", headers=H, json={"answer": " The system sends it "}).json()
+            assert REWRITES[-1] == {"requirement": "Must send a reminder.", "type": "incomplete", "answer": "The system sends it",
+                                    "reason": "Missing actor: requirement begins with a modal verb.",
+                                    "question": quality.QUESTIONS["incomplete"], "related": None}, REWRITES[-1]
+            assert len(CHECKER_CALLS) == before  # nothing changed yet, so nothing to re-check
+            assert r["answer"] == "The system sends it" and r["status"] == "open" and r["has_suggestion"]
+            assert r["suggestion"] == "Rewritten with: The system sends it" and r["statement_text"] == "Must send a reminder."
+            c.post(f"{url}/{inc['id']}/resolve", headers=H)  # kept as written
 
             # a resolved flag is not added again when the project is checked again (next submission)
             r1 = next(f for f in all_flags if f["statement_ref"] == "R-003")
@@ -156,6 +180,9 @@ def main():
             url2 = f"/api/v1/projects/{pid2}/flags"
             f3, f4 = (next(f for f in c.get(url2, headers=H).json() if f["statement_ref"] == ref and f["type"] == "conflict")
                       for ref in ("R-003", "R-004"))
+            # a conflict's rewrite sees the other requirement
+            c.post(f"{url2}/{f4['id']}/answer", headers=H, json={"answer": "21 days is right"})
+            assert REWRITES[-1]["related"] == "A loan lasts 14 days." and REWRITES[-1]["requirement"] == "A loan lasts 21 days."
             r = c.post(f"{url2}/{f3['id']}/apply-fix", headers=H).json()
             assert r["status"] == "resolved" and r["statement_text"] == "A loan lasts 21 days."
             other = next(f for f in c.get(url2, headers=H).json() if f["id"] == f4["id"])

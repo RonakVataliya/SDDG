@@ -56,7 +56,7 @@ describe('GeneratePage with an unavailable type', () => {
     expect(within(label).getByText('Coming soon')).toBeInTheDocument()
     expect(within(label).getByText('Not available yet')).toBeInTheDocument()
     expect(within(label).getByRole('checkbox')).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Select all 5/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Select all 4/ })).toBeInTheDocument()
     expect(screen.queryAllByTitle('Already extracted; reused')).toHaveLength(0)
   })
 

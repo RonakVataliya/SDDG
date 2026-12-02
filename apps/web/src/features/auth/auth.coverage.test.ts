@@ -116,8 +116,8 @@ describe('Supabase sign-in adapter', () => {
     listener!('SIGNED_IN', { access_token: 't2', user: {} })
     listener!('SIGNED_OUT', null)
     expect(cb.mock.calls).toEqual([
-      [{ email: '', accessToken: 't2' }, 'SIGNED_IN'],
-      [null, 'SIGNED_OUT'],
+      [{ email: '', accessToken: 't2' }],
+      [null],
     ])
     off()
     expect(unsubscribe).toHaveBeenCalled()
@@ -174,12 +174,6 @@ describe('Supabase sign-in adapter', () => {
     supa.signInWithOAuth.mockResolvedValue({ data: {}, error: { message: 'Google provider unavailable' } })
     await expect(auth.signInWithGoogle(redirectTo)).rejects.toMatchObject({
       message: 'Google provider unavailable',
-    })
-  })
-
-    supa.updateUser.mockResolvedValue({ error: { message: 'Update failed' } })
-    await expect(auth.updatePassword('StrongPass12!')).rejects.toMatchObject({
-      message: 'Update failed',
     })
   })
 

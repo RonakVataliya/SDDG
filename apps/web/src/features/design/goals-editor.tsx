@@ -11,6 +11,12 @@ import type { EditorProps } from './design-page'
 import { GOAL_NAMES } from './goals'
 
 type Goal = DesignGoals['goals'][number]
+type TradeOff = NonNullable<DesignGoals['trade_offs']>[number]
+/** Lecture 24 "Typical design Trade-Offs"; same labels as the API's TRADE_OFFS. */
+export const TRADE_OFFS = [
+  'Functionality vs. Usability', 'Cost vs. Robustness', 'Efficiency vs. Portability (or Modifiability)',
+  'Rapid development vs. Functionality', 'Cost vs. Reusability', 'Backward compatibility vs. Readability',
+]
 const GROUPS = [
   ['client', 'Client'],
   ['end_user', 'End user'],
@@ -20,14 +26,14 @@ const GROUPS = [
 
 /** 4.1 Design goals: a ranked list (first = most important), each with a reason and the requirements behind it. */
 export function GoalsEditor({ content, derived, dirty, disabled, requirements, onChange }: EditorProps) {
-  const goals = (content as DesignGoals).goals
+  const { goals, trade_offs: tradeOffs = [] } = content as DesignGoals
   const summary = derived as DesignGoalsDerived | null
   const [adding, setAdding] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const refOf = new Map(requirements.map((r) => [r.id, r.ref]))
   const remaining = GOAL_NAMES.filter((n) => !goals.some((g) => g.name === n))
 
-  const update = (next: Goal[]) => onChange({ goals: next })
+  const update = (next: Goal[], nextTradeOffs = tradeOffs) => onChange({ goals: next, trade_offs: nextTradeOffs })
   const change = (i: number, patch: Partial<Goal>) => update(goals.map((g, j) => (j === i ? { ...g, ...patch } : g)))
   const move = (i: number, by: number) => {
     const next = [...goals]
@@ -138,6 +144,7 @@ export function GoalsEditor({ content, derived, dirty, disabled, requirements, o
             </Button>
           </div>
         )}
+        <TradeOffs tradeOffs={tradeOffs} disabled={disabled} onChange={(next) => update(goals, next)} />
       </div>
 
       {summary && (
@@ -170,5 +177,49 @@ export function GoalsEditor({ content, derived, dirty, disabled, requirements, o
         </aside>
       )}
     </div>
+  )
+}
+
+
+/** Lecture 24 trade-offs: for each typical pair, the side this design favours and why. Optional. */
+function TradeOffs({ tradeOffs, disabled, onChange }: { tradeOffs: TradeOff[]; disabled: boolean; onChange: (next: TradeOff[]) => void }) {
+  const set = (pair: string, patch: Partial<TradeOff> | null) => {
+    const rest = tradeOffs.filter((t) => t.pair !== pair)
+    onChange(patch ? [...rest, { pair, chosen: '', reason: '', ...tradeOffs.find((t) => t.pair === pair), ...patch }] : rest)
+  }
+  return (
+    <fieldset className="space-y-2 rounded-xl border border-rule bg-field p-3" disabled={disabled}>
+      <legend className="px-1 text-sm font-semibold">Trade-offs</legend>
+      <p className="text-xs text-slate">For each typical trade-off, choose the side this design favours and say why. Leave the ones that do not apply.</p>
+      <div className="grid gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+        {TRADE_OFFS.map((pair, i) => {
+          const t = tradeOffs.find((x) => x.pair === pair)
+          return (
+            <div key={pair} className="space-y-1">
+              <Label htmlFor={`trade-off-${i}`}>{pair}</Label>
+              <select
+                id={`trade-off-${i}`}
+                className={cn(fieldClass, 'h-9')}
+                value={t?.chosen ?? ''}
+                onChange={(e) => set(pair, e.target.value ? { chosen: e.target.value } : null)}
+              >
+                <option value="">Not decided</option>
+                {pair.split(' vs. ').map((side) => (
+                  <option key={side} value={side}>
+                    Favour {side}
+                  </option>
+                ))}
+              </select>
+              {t && (
+                <>
+                  <Label htmlFor={`trade-off-reason-${i}`}>Why</Label>
+                  <Textarea id={`trade-off-reason-${i}`} className="min-h-9" maxLength={300} value={t.reason} onChange={(e) => set(pair, { reason: e.target.value })} />
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }

@@ -111,3 +111,76 @@ class DecompositionResult(BaseModel):
     subsystems: List[Subsystem]
     errors: List[str] = Field(default_factory=list, description="Problems found and dropped by validation")
     metadata: GenerationMetadata
+
+
+# 5 Object design ------------------------------------------------------------------------------------------------------
+
+class SubsystemInput(BaseModel):
+    """A confirmed subsystem as the object design draft sees it."""
+    id: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=80)
+    description: str = ""
+    layer: int = 1
+    services: List[Service] = Field(default_factory=list)
+    depends_on: List[str] = Field(default_factory=list)
+
+
+class ObjectDesignRequest(BaseModel):
+    requirements: List[RequirementInput] = Field(min_length=1, max_length=MAX_REQUIREMENTS)
+    subsystems: List[SubsystemInput] = Field(min_length=1, max_length=20)
+    architecture: str = "closed"
+    style: Optional[str] = None
+
+
+class NodeDraft(BaseModel):
+    id: str = Field(description="Short lowercase slug, unique, e.g. app-server")
+    name: str = Field(description="What the node is, e.g. Application server")
+    kind: str = Field(description="device (hardware) or execution_environment (software runtime)")
+    subsystem_ids: List[str] = Field(description="Ids of the subsystems that run on this node")
+
+
+class LinkDraft(BaseModel):
+    source: str = Field(description="Id of a node")
+    target: str = Field(description="Id of another node")
+    label: str = Field(default="", description="The protocol or connection, e.g. HTTPS")
+
+
+class ReuseDraft(BaseModel):
+    subsystem_id: str
+    component: str = Field(default="", description="An off-the-shelf component or library it can reuse")
+    pattern: str = Field(default="", description="A design pattern that fits it")
+    mechanism: str = Field(default="", description="inheritance, delegation, or empty")
+
+
+class ObjectDesignLLMOutput(BaseModel):
+    nodes: List[NodeDraft]
+    links: List[LinkDraft] = Field(default_factory=list)
+    reuse: List[ReuseDraft] = Field(default_factory=list)
+
+
+class Node(BaseModel):
+    id: str
+    name: str
+    kind: str
+    subsystem_ids: List[str]
+
+
+class Link(BaseModel):
+    source: str
+    target: str
+    label: str
+
+
+class Reuse(BaseModel):
+    subsystem_id: str
+    component: str
+    pattern: str
+    mechanism: str
+
+
+class ObjectDesignResult(BaseModel):
+    nodes: List[Node]
+    links: List[Link]
+    reuse: List[Reuse]
+    errors: List[str] = Field(default_factory=list, description="Problems found and dropped by validation")
+    metadata: GenerationMetadata

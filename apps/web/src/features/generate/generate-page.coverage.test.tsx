@@ -76,11 +76,24 @@ describe('GeneratePage: picking', () => {
     expect(screen.queryByText(/Crossed-out ones are skipped/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Extract & draw 0 diagrams/ })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: /Select all 6/ }))
+    // The analysis model is grouped as Lecture 24 has it; "Select all" covers the tab's own diagrams only.
+    expect(within(screen.getByRole('group', { name: /Dynamic model/ })).getAllByRole('checkbox')).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: /Select all 5/ }))
     expect(box('Sequence')).toBeChecked()
-    await user.click(screen.getByRole('button', { name: /Clear selection/ }))
-    expect(box('Use Case')).toBeChecked()
-    expect(box('Sequence')).not.toBeChecked()
+    expect(screen.getByRole('button', { name: /Extract & draw 5 diagrams/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Clear these/ }))
+    expect(box('Use Case')).not.toBeChecked()
+
+    // Extra diagrams sit on their own tab, outside the course workflow, and add to the same selection.
+    await user.click(screen.getByRole('tab', { name: 'Extra diagrams' }))
+    expect(screen.getByRole('heading', { name: 'Extra diagrams' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /Use Case/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Select all 2/ }))
+    expect(box('Data Flow')).toBeChecked()
+    expect(box('Component')).toBeChecked()
+    expect(screen.getByRole('button', { name: /Extract & draw 2 diagrams/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Analysis model' }))
+    expect(screen.getByRole('heading', { name: 'Analysis model' })).toBeInTheDocument()
   })
 
   it('lists existing diagrams as generated, edited, from Design or out of date, and leaves out a missing confirmation time', async () => {
@@ -95,7 +108,7 @@ describe('GeneratePage: picking', () => {
     renderApp('/projects/pr_1/generate')
     const list = await screen.findByRole('list', { name: 'Your diagrams' })
     expect(within(list).getByText(/Edited: “Add a Member actor”/)).toBeInTheDocument()
-    expect(within(list).getByText(/From the Design step/)).toBeInTheDocument()
+    expect(within(list).getByText(/From Design/)).toBeInTheDocument()
     expect(within(list).getByText(/^Generated/)).toBeInTheDocument()
     expect(within(list).getByText('Out of date')).toBeInTheDocument()
     expect(screen.queryByText(/· confirmed /)).not.toBeInTheDocument()
@@ -252,7 +265,7 @@ describe('GeneratePage: run view', () => {
     expect(screen.getByText('Not drawn')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Choose again' }))
     await waitFor(() => expect(router.state.location.search).toBe(''))
-    expect(await screen.findByRole('heading', { name: 'Choose diagrams' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Analysis model' })).toBeInTheDocument()
   })
 
   it('treats a failed run with no error text as not drawn, and forgets the remembered run', async () => {

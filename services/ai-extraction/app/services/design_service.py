@@ -10,10 +10,12 @@ import re
 
 from app.config import get_settings
 from app.design.goals import VOCABULARY
-from app.design.prompts import DECOMPOSITION_SYSTEM_PROMPT, GOALS_SYSTEM_PROMPT, format_model, format_requirements
+from app.design.prompts import (DECOMPOSITION_SYSTEM_PROMPT, GOALS_SYSTEM_PROMPT, OBJECT_DESIGN_SYSTEM_PROMPT,
+                                format_model, format_requirements, format_subsystems)
 from app.logging_config import get_logger
 from app.schemas.design import (DecomposeRequest, DecompositionLLMOutput, DecompositionResult, Goal, GoalsLLMOutput,
-                                GoalsRequest, GoalsResult, Service, Subsystem)
+                                GoalsRequest, GoalsResult, Link, Node, ObjectDesignLLMOutput, ObjectDesignRequest,
+                                ObjectDesignResult, Reuse, Service, Subsystem)
 from app.schemas.testgen import GenerationMetadata
 from app.services.ai_service import get_ai_service
 from app.services.testgen_service import packed
@@ -120,7 +122,13 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
         by_ref.setdefault(_slug(d.id), slug)
     classes = {c.lower(): c for c in request.model.classes}
     claimed = set()
-    layers = {n: i for i, n in enumerate(sorted({d.layer for d, _ in drafts}), start=1)}  # 1..n without gaps
+    # Three-tier, the most widely used (layered) style, whatever the model returned: the top layer is tier 1, the
+    # bottom one tier 3 and any between them tier 2 (fewer than three layers keep 1..n); the architecture is closed;
+    # and a dependency stays in its tier or goes to the one directly below (anything else is dropped).
+    order = sorted({d.layer for d, _ in drafts})
+    layers = {n: i + 1 if len(order) <= 3 else 1 if i == 0 else 3 if i == len(order) - 1 else 2
+              for i, n in enumerate(order)}
+    tier = {slug: layers[d.layer] for (d, _), slug in zip(drafts, slugs)}
     subsystems = []
     for (d, cited), slug in zip(drafts, slugs):
         owned = []
@@ -136,6 +144,8 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
             target = by_ref.get(ref) or by_ref.get(_slug(ref))
             if not target:
                 errors.append(f"{d.name}: dropped unknown dependency {ref!r}")
+            elif not 0 <= tier[target] - tier[slug] <= 1:
+                errors.append(f"{d.name}: dropped dependency {ref!r}: three-tier calls go to the same or next tier")
             elif target != slug and target not in depends:
                 depends.append(target)
         services = [Service(name=s.name.strip()[:120], operations=[o.strip()[:120] for o in s.operations if o.strip()])
@@ -146,9 +156,94 @@ def run_decomposition(request: DecomposeRequest) -> DecompositionResult:
     if errors:
         logger.warning("design_decomposition_validation count=%d", len(errors))
     return DecompositionResult(
-        architecture="open" if output.architecture.strip().lower() == "open" else "closed",
+        architecture="closed",
         subsystems=subsystems,
         errors=errors,
+        metadata=GenerationMetadata(
+            model_used=meta.get("model") or get_settings().active_model,
+            llm_duration_seconds=meta.get("duration_seconds", 0.0),
+            attempts=meta.get("attempts", 1),
+        ),
+    )
+
+
+MAX_NODES = 20  # the API's limits
+NODE_KINDS = {"device": "device", "execution_environment": "execution_environment",
+              "execution environment": "execution_environment", "executionenvironment": "execution_environment"}
+MECHANISMS = ("inheritance", "delegation")
+
+
+def _note(text, limit):
+    return (text or "").strip()[:limit]
+
+
+def run_object_design(request: ObjectDesignRequest) -> ObjectDesignResult:
+    """One LLM call: where the confirmed subsystems run, the links between the nodes and reuse notes. Validated like
+    the other drafts: subsystems the decomposition does not have are dropped, node ids become unique slugs, links
+    must join two different known nodes, and each subsystem gets at most one reuse note."""
+    ai = get_ai_service()
+    errors: list[str] = []
+    design_text = format_subsystems(request)
+    budget_fn = getattr(ai, "content_budget", None)  # test fakes have none: everything in one call
+    budget = budget_fn("design_object", OBJECT_DESIGN_SYSTEM_PROMPT, ObjectDesignLLMOutput) if budget_fn else 10**9
+    # The subsystems always go; the requirements fill what is left (they only hint at hardware and protocols).
+    sent = packed(request.requirements, format_requirements, max(500, budget - len(design_text)))[0]
+    if len(sent) < len(request.requirements):
+        errors.append(f"only the first {len(sent)} of {len(request.requirements)} requirements fitted in one call")
+    output, meta = ai.structured_extract(
+        node_name="design_object", system_prompt=OBJECT_DESIGN_SYSTEM_PROMPT,
+        user_content=f"{design_text}\nRequirements:\n{format_requirements(sent)}", schema=ObjectDesignLLMOutput)
+
+    known = {s.id: s.id for s in request.subsystems}
+    known.update({s.name.strip().lower(): s.id for s in request.subsystems if s.name.strip().lower() not in known})
+    subsystem = lambda ref: known.get(ref) or known.get(ref.strip().lower()) or known.get(_slug(ref))  # noqa: E731
+
+    taken, names, by_ref, nodes = set(), set(), {}, []
+    for n in output.nodes[:MAX_NODES]:
+        kind = NODE_KINDS.get(n.kind.strip().lower())
+        if not kind:
+            errors.append(f"{n.name}: unknown node kind {n.kind!r}, taken as a device")
+            kind = "device"
+        placed = []
+        for ref in n.subsystem_ids:
+            sid = subsystem(ref)
+            if not sid:
+                errors.append(f"{n.name}: dropped unknown subsystem {ref!r}")
+            elif sid not in placed:
+                placed.append(sid)
+        slug = _unique(_slug(n.id or n.name), taken, "-")
+        by_ref.setdefault(n.id, slug)
+        by_ref.setdefault(_slug(n.id), slug)
+        nodes.append(Node(id=slug, name=_unique(n.name.strip()[:76] or slug, names, " "), kind=kind,
+                          subsystem_ids=placed))
+    unplaced = [s.name for s in request.subsystems if not any(s.id in n.subsystem_ids for n in nodes)]
+    if unplaced:
+        errors.append(f"no node runs {', '.join(unplaced)}")
+
+    links, pairs = [], set()
+    for link in output.links:
+        source, target = (by_ref.get(x) or by_ref.get(_slug(x)) for x in (link.source, link.target))
+        if not source or not target or source == target:
+            errors.append(f"dropped the link {link.source!r} - {link.target!r}: it needs two different known nodes")
+        elif frozenset((source, target)) not in pairs:
+            pairs.add(frozenset((source, target)))
+            links.append(Link(source=source, target=target, label=_note(link.label, 80)))
+
+    reuse, noted = [], set()
+    for r in output.reuse:
+        sid = subsystem(r.subsystem_id)
+        component, pattern = _note(r.component, 200), _note(r.pattern, 200)
+        if not sid:
+            errors.append(f"dropped a reuse note for unknown subsystem {r.subsystem_id!r}")
+        elif sid not in noted and (component or pattern):
+            noted.add(sid)
+            mechanism = r.mechanism.strip().lower()
+            reuse.append(Reuse(subsystem_id=sid, component=component, pattern=pattern,
+                               mechanism=mechanism if mechanism in MECHANISMS and component else ""))
+    if errors:
+        logger.warning("design_object_validation count=%d", len(errors))
+    return ObjectDesignResult(
+        nodes=nodes, links=links, reuse=reuse, errors=errors,
         metadata=GenerationMetadata(
             model_used=meta.get("model") or get_settings().active_model,
             llm_duration_seconds=meta.get("duration_seconds", 0.0),

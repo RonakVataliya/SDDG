@@ -264,10 +264,11 @@ describe('InputPage: pasted text', () => {
     expect(await screen.findByText('No requirements were found')).toBeInTheDocument()
   })
 
-  it('says new text is added to the existing requirements', async () => {
+  it('offers Review once there are requirements, with no notice about them', async () => {
     project = makeProject({ statement_count: 3 })
     renderInput()
-    expect(await screen.findByText('This project already has 3 requirements')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /Review requirements3 requirements to confirm/ })).toBeInTheDocument()
+    expect(screen.queryByText(/This project already has/)).not.toBeInTheDocument()
     expect(screen.queryByText('No requirements were found')).not.toBeInTheDocument()
   })
 

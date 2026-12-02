@@ -29,6 +29,7 @@ from routers.testing_cases import router as testing_cases_router  # noqa: E402
 from routers.testing_runs import router as testing_runs_router  # noqa: E402
 from routers.stories import router as stories_router  # noqa: E402
 from routers.design import router as design_router  # noqa: E402
+from routers.use_cases import router as use_cases_router  # noqa: E402
 from routers.admin import router as admin_router  # noqa: E402
 from routers.members import router as members_router  # noqa: E402
 from routers.activity import router as activity_router  # noqa: E402
@@ -47,9 +48,10 @@ async def lifespan(_):
 
 
 app = FastAPI(title="SDDG Backend API", version="2.0.0", lifespan=lifespan)
+ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()],
+    allow_origins=ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -62,7 +64,11 @@ async def unhandled_error(request: Request, exc: Exception):
     message or the URL (either can carry requirement text)."""
     route = getattr(request.scope.get("route"), "path", "unknown route")
     await asyncio.to_thread(db.record_error, "api", "error", f"{type(exc).__name__} in {request.method} {route}")
-    return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    # This answer is sent from outside the CORS middleware, so it gets the header here. Without it the browser
+    # cannot read the 500 and the web app takes the crash for a sleeping server ("The server is waking up").
+    origin = request.headers.get("origin")
+    cors = {"Access-Control-Allow-Origin": origin} if origin in ORIGINS else {}
+    return JSONResponse({"detail": "Internal Server Error"}, status_code=500, headers=cors)
 
 
 app.include_router(layout_router, prefix="/api/v1")
@@ -81,6 +87,7 @@ app.include_router(testing_cases_router, prefix="/api/v1")
 app.include_router(testing_runs_router, prefix="/api/v1")
 app.include_router(stories_router, prefix="/api/v1")
 app.include_router(design_router, prefix="/api/v1")
+app.include_router(use_cases_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(members_router, prefix="/api/v1")
 app.include_router(activity_router, prefix="/api/v1")

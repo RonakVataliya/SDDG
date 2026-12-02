@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { CpuIcon, PencilIcon, RefreshCwIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { Condition, Criterion, TestDesign, TestRequirementSummary } from '@/api/client'
@@ -96,17 +97,20 @@ function DesignBody({ projectId, design, canEdit }: { projectId: string; design:
       )}
 
       {design.flows.length > 0 && (
-        <Section title="Flows" badges={<AiBadge n={1} />}>
+        <Section title="Flows" note="from the use case descriptions in Analysis">
           <ul className="divide-y divide-rule">
             {design.flows.map((f) => (
               <li key={f.id} className="flex gap-3 px-4 py-2.5 text-sm">
                 <span className="w-12 shrink-0 font-mono text-[11px] font-semibold tracking-wide text-slate uppercase">
-                  {f.kind === 'basic' ? 'Basic' : 'Alt'}
+                  {{ basic: 'Basic', alternate: 'Alt', exception: 'Exc' }[f.kind]}
                 </span>
                 {f.text}
               </li>
             ))}
           </ul>
+          <Link to="../generate?view=use-cases" className="block px-4 pb-2.5 text-xs font-medium text-accent hover:underline">
+            Edit them in Use case descriptions
+          </Link>
         </Section>
       )}
 
@@ -225,6 +229,9 @@ const fmt = (n: number) => String(Number(n.toFixed(6)))
 
 function ConditionRow({ condition: c, projectId, canEdit }: { condition: Condition; projectId: string; canEdit: boolean }) {
   const update = useUpdateCondition(projectId)
+  // Bumped when a limit save finishes, so the fields show the stored limits again even if the server kept the old
+  // value (otherwise the typed number stays on screen and is sent again on the next blur)
+  const [limitSaves, setLimitSaves] = useState(0)
   return (
     <li className="grid gap-x-4 gap-y-2 px-4 py-3 text-sm md:grid-cols-[9rem_minmax(0,1fr)]">
       <div>
@@ -235,7 +242,12 @@ function ConditionRow({ condition: c, projectId, canEdit }: { condition: Conditi
         {c.kind === 'set' ? (
           <SetEditor condition={c} canEdit={canEdit} onSave={(body) => update.mutate({ conditionId: c.id, body })} />
         ) : (
-          <LimitsEditor condition={c} canEdit={canEdit} onSave={(body) => update.mutate({ conditionId: c.id, body })} />
+          <LimitsEditor
+            condition={c}
+            canEdit={canEdit}
+            saves={limitSaves}
+            onSave={(body) => update.mutate({ conditionId: c.id, body }, { onSettled: () => setLimitSaves((n) => n + 1) })}
+          />
         )}
         {update.isError && <p className="text-sm text-danger">{errorMessage(update.error)}</p>}
         <ChipRow label="classes">
@@ -282,17 +294,19 @@ function ChipRow({ label, children }: { label: string; children: ReactNode }) {
 function LimitsEditor({
   condition: c,
   canEdit,
+  saves,
   onSave,
 }: {
   condition: Condition
   canEdit: boolean
+  saves: number
   onSave: (body: { min?: number | null; max?: number | null }) => void
 }) {
   const field = (key: 'min' | 'max') => {
     const value = c[key] ?? null
     return (
       <LimitInput
-        key={`${key}-${value}`}
+        key={`${key}-${value}-${saves}`}
         label={`${c.name} ${key === 'min' ? 'lower' : 'upper'} limit`}
         value={value}
         disabled={!canEdit}

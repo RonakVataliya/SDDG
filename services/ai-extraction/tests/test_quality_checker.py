@@ -248,3 +248,154 @@ def test_endpoint_returns_new_fields(client):
     assert r.status_code == 200
     flag = r.json()["flags"][0]
     assert flag["trigger_text"] == "Must" and flag["suggested_fix"] == "The system must send a reminder."
+
+
+# ---------------------------------------------------------------------------
+# Exact wording, thresholds and pair bookkeeping
+# ---------------------------------------------------------------------------
+def pairs(flags):
+    return [(f.requirement_id, f.related_requirement_ids, f.trigger_text) for f in flags]
+
+
+@pytest.mark.parametrize("text, fix", [
+    ("The page responds quickly and loads rapidly.", "The page responds within 2 seconds and loads rapidly."),
+    ("Search must be fast and is quick to open.", "Search must respond within 2 seconds and is quick to open."),
+    ("Shall send a reminder.", "The system shall send a reminder."),
+    ("Should log every login.", "The system should log every login."),
+    ("Will archive old orders.", "The system will archive old orders."),
+    ("Refunds can be approved by someone.", "Refunds can be approved by an authorized user."),
+    ("The system must export logs, reports etc", "The system must export logs, reports."),
+    ("The system  must export logs, reports, etc.", "The system must export logs, reports."),
+    ("The system must export logs , reports and so on .", "The system must export logs, reports."),
+    ("The system must accept type X etc", "The system must accept type X."),
+])
+def test_suggested_fix_wording(text, fix):
+    assert analyze_requirements([{"id": "R-001", "text": text}]).flags[0].suggested_fix == fix
+
+
+def test_could_and_would_get_no_guessed_actor():
+    for text in ("Could export reports.", "Would export reports."):
+        assert analyze_requirements([{"id": "R-001", "text": text}]).flags[0].suggested_fix is None
+
+
+def test_passive_trigger_is_the_whole_phrase():
+    flags = detect_incompleteness("R-001", "The data shall be archived.")
+    assert [(f.trigger_text, f.message) for f in flags] == [
+        ("The data shall be archived",
+         "Missing actor or trigger: passive sentence does not specify who initiates this event.")]
+
+
+def test_value_conflict_at_the_similarity_threshold():
+    # 3 of 5 template words shared (0.6) is enough; one more differing word is not
+    at = [{"id": "R-001", "text": "Session lock happens after 30 minutes."},
+          {"id": "R-002", "text": "Token lock starts after 45 minutes."}]
+    assert len(detect_inconsistency_pairs(at)) == 2
+    scoped = [{"id": r["id"], "text": r["text"][:-1] + " for mobile users."} for r in at]
+    assert len(detect_inconsistency_pairs(scoped)) == 2  # the shared scope is left out of the comparison
+    one_scoped = [scoped[0], at[1]]
+    assert len(detect_inconsistency_pairs(one_scoped)) == 2  # a scope on one side only does not separate them
+    below = [at[0], {"id": "R-002", "text": "Token lock starts later after 45 minutes."}]
+    assert detect_inconsistency_pairs(below) == []
+
+
+def test_punctuation_does_not_change_the_comparison():
+    reqs = [{"id": "R-001", "text": "Session lock happens after 30 minutes"},
+            {"id": "R-002", "text": "Token lock, starts after 45 minutes!"}]
+    assert len(detect_inconsistency_pairs(reqs)) == 2
+
+
+def test_contradiction_at_the_similarity_threshold():
+    at = [{"id": "R-001", "text": "Clerks can print monthly invoices."},
+          {"id": "R-002", "text": "Clerks cannot print weekly files."}]
+    flags = detect_contradiction_pairs(at)
+    assert [f.message for f in flags] == [
+        "Contradicts R-002: opposing behavior under the same conditions ('can' vs 'cannot').",
+        "Contradicts R-001: opposing behavior under the same conditions ('cannot' vs 'can').",
+    ]
+    assert pairs(flags) == [("R-001", ["R-002"], "can"), ("R-002", ["R-001"], "cannot")]
+    below = [at[0], {"id": "R-002", "text": "Clerks cannot print weekly tax files."}]
+    assert detect_contradiction_pairs(below) == []
+
+
+def test_contradiction_at_the_threshold_with_the_negative_side_first():
+    flags = detect_contradiction_pairs([{"id": "R-001", "text": "Clerks cannot print weekly files."},
+                                        {"id": "R-002", "text": "Clerks can print monthly invoices."}])
+    assert pairs(flags) == [("R-001", ["R-002"], "cannot"), ("R-002", ["R-001"], "can")]
+
+
+def test_word_position_does_not_matter():
+    reqs = [{"id": "R-001", "text": "Loans last 14 days."}, {"id": "R-002", "text": "All loans last 21 days."}]
+    assert len(detect_inconsistency_pairs(reqs)) == 2
+
+
+def test_each_pair_of_ids_is_checked_and_reported_once():
+    loans = [{"id": "A", "text": "A loan lasts 14 days."}, {"id": "AZ", "text": "A loan lasts 21 days."},
+             {"id": "ZA", "text": "A loan lasts 30 days."}]
+    assert len(detect_inconsistency_pairs(loans)) == 6
+    rules = [{"id": "A", "text": "Staff must delete orders."}, {"id": "AZ", "text": "Staff must not delete orders."},
+             {"id": "ZA", "text": "Staff must delete orders."}]
+    assert len(detect_contradiction_pairs(rules)) == 4
+    # an id that repeats (two versions of one requirement) gives its pair with another id only once
+    repeated = [{"id": "A", "text": "A loan lasts 14 days."}, {"id": "B", "text": "A loan lasts 21 days."},
+                {"id": "A", "text": "A loan lasts 30 days."}]
+    assert [(f.requirement_id, f.related_requirement_ids) for f in detect_inconsistency_pairs(repeated)] == [
+        ("A", ["B"]), ("B", ["A"]), ("A", ["A"]), ("A", ["A"])]
+    repeated_rules = [{"id": "A", "text": "Staff must delete orders."}, {"id": "B", "text": "Staff must not delete orders."},
+                      {"id": "A", "text": "Staff can delete orders."}]
+    assert [(f.requirement_id, f.related_requirement_ids) for f in detect_contradiction_pairs(repeated_rules)] == [
+        ("A", ["B"]), ("B", ["A"])]
+
+
+def test_contradiction_with_the_negative_side_first():
+    flags = detect_contradiction_pairs([{"id": "R-001", "text": "Staff must not delete orders."},
+                                        {"id": "R-002", "text": "Staff must delete orders."}])
+    assert pairs(flags) == [("R-001", ["R-002"], "must not"), ("R-002", ["R-001"], "must")]
+    assert flags[0].message == "Contradicts R-002: opposing behavior under the same conditions ('must not' vs 'must')."
+
+
+def test_two_prohibitions_do_not_contradict():
+    assert detect_contradiction_pairs([{"id": "R-001", "text": "Staff must not delete orders."},
+                                       {"id": "R-002", "text": "Staff must not delete old orders."}]) == []
+
+
+def test_requirements_with_only_modal_words_are_not_compared():
+    assert detect_contradiction_pairs([{"id": "R-001", "text": "Must."}, {"id": "R-002", "text": "Must not."}]) == []
+    assert detect_contradiction_pairs([{"id": "R-001", "text": "Must."}, {"id": "R-002", "text": "Cannot."}]) == []
+
+
+def test_every_conflicting_pair_is_reported_once_in_order():
+    loans = [{"id": "A", "text": "A loan lasts 14 days."}, {"id": "B", "text": "A loan lasts 21 days."},
+             {"id": "C", "text": "A loan lasts 30 days."}]
+    assert [(f.requirement_id, f.related_requirement_ids) for f in detect_inconsistency_pairs(loans)] == [
+        ("A", ["B"]), ("B", ["A"]), ("A", ["C"]), ("C", ["A"]), ("B", ["C"]), ("C", ["B"])]
+    rules = [{"id": "A", "text": "Staff must delete orders."}, {"id": "B", "text": "Staff must not delete orders."},
+             {"id": "C", "text": "Staff cannot delete orders."}]
+    assert [(f.requirement_id, f.related_requirement_ids) for f in detect_contradiction_pairs(rules)] == [
+        ("A", ["B"]), ("B", ["A"]), ("A", ["C"]), ("C", ["A"])]
+
+
+def test_a_skipped_pair_does_not_stop_the_search():
+    reqs = [{"id": "A", "text": "A loan lasts 14 days for guest users."},
+            {"id": "B", "text": "A loan lasts 21 days for admins."},  # other scope than A
+            {"id": "C", "text": "A loan lasts 14 days for guest users."},  # same value as A
+            {"id": "D", "text": "A loan lasts 30 days for admins."}]
+    got = {(f.requirement_id, f.related_requirement_ids[0]) for f in detect_inconsistency_pairs(reqs)}
+    assert got == {("B", "D"), ("D", "B")}
+    rules = [{"id": "A", "text": "Admins must delete orders."}, {"id": "B", "text": "Guests must not delete orders."},
+             {"id": "C", "text": "Admins cannot delete orders."}]
+    assert {f.requirement_id for f in detect_contradiction_pairs(rules)} == {"A", "C"}
+
+
+def test_same_scope_written_differently_still_matches():
+    reqs = [{"id": "R-001", "text": "A loan lasts 14 days for Guest Users."},
+            {"id": "R-002", "text": "A loan lasts 21 days for guest users."}]
+    assert len(detect_inconsistency_pairs(reqs)) == 2
+    rules = [{"id": "R-001", "text": "Admins must delete orders when online."},
+             {"id": "R-002", "text": "ADMINS must not delete orders when online."}]
+    assert len(detect_contradiction_pairs(rules)) == 2
+
+
+def test_missing_ids_become_empty_strings():
+    from types import SimpleNamespace
+    assert analyze_requirements([{"text": "Must send a reminder."}]).flags[0].requirement_id == ""
+    assert analyze_requirements([SimpleNamespace(text="Must log in.")]).flags[0].requirement_id == ""

@@ -1,6 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { areaNav, confirmedProject, createProject, generateUseCase, projectWithDiagram, signIn, submitRequirements } from './support/app'
 
+const openStage = async (page: Page, name: string) => {
+  const link = page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: new RegExp(name) })
+  await link.click()
+  await expect(link).toHaveAttribute('aria-current', 'page')
+}
+
 const openArea = async (page: Page, name: string) => {
   await areaNav(page).getByRole('link', { name }).click()
   await expect(areaNav(page).getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
@@ -13,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 test('tests tab: pick requirements and generate draft test cases', async ({ page }) => {
   await createProject(page)
   await submitRequirements(page)
-  await openArea(page, 'Tests')
+  await openStage(page, 'Test cases')
 
   await expect(page.getByRole('tab', { name: 'Design' })).toHaveAttribute('aria-selected', 'true')
   const generate = page.getByRole('button', { name: 'Generate criteria' })
@@ -70,8 +76,9 @@ test('backlog: create a user story linked to a requirement', async ({ page }) =>
   await page.getByRole('combobox', { name: 'Filter by requirement' }).selectOption({ index: 3 }) // R-003
   await expect(stories).toBeVisible()
 
-  // The requirement links back to its story on the Review page
-  await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Review/ }).click()
+  // The requirement links back to its story on the Review page (the Requirements stage opens Add requirements)
+  await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Requirements/ }).click()
+  await page.getByRole('navigation', { name: 'Requirements steps' }).getByRole('link', { name: /Review requirements/ }).click()
   await expect(page.getByRole('region', { name: 'Requirements' }).getByRole('listitem').filter({ hasText: 'R-003' })).toContainText('Stories:')
 })
 
