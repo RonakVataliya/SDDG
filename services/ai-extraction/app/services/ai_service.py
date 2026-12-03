@@ -135,7 +135,7 @@ def _client(provider: str, temperature: float | None = None) -> BaseChatModel:
         )
     settings = get_settings()
     temp = spec.temperature if temperature is None else temperature
-    if provider == "groq":
+    if provider.startswith("groq"):  # groq, groq_2..groq_5
         extra = {"reasoning_effort": spec.reasoning} if spec.reasoning else {}
         return ChatGroq(
             model=spec.model, api_key=spec.api_key, temperature=temp, max_tokens=spec.max_output_tokens,

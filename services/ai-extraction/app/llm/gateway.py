@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import contextvars
+import itertools
 import json
 from functools import lru_cache
 
@@ -33,6 +34,18 @@ class Gateway:
         self.providers: dict[str, ProviderSpec] = load_providers(self.settings)
         kw = {"clock": clock} if clock else {}
         self.limiters = {name: Limiter(name, spec.limits, **kw) for name, spec in self.providers.items()}
+        self._turn = itertools.count()
+
+    def _order(self) -> list[str]:
+        """Providers in preference order, with the Groq keys (groq, groq_2..groq_5) taking turns: each call starts at
+        the next key, so the per-minute limits of all keys are used, not just the first one's."""
+        names = list(self.providers)
+        keys = [n for n in names if n.startswith("groq")]
+        if len(keys) > 1:
+            i = next(self._turn) % len(keys)
+            turn = iter(keys[i:] + keys[:i])
+            names = [next(turn) if n.startswith("groq") else n for n in names]
+        return names
 
     def hard_down(self, name: str) -> bool:
         spec = self.providers.get(name)
@@ -52,8 +65,10 @@ class Gateway:
         exceeds is skipped (even when requested) in favour of one it fits; if it fits none, the live provider with
         the largest budget is returned and the caller raises RequestTooLarge (the input must be chunked).
         `exclude` drops providers that already failed this call (runtime failover)."""
-        names = [n for n in self.providers if n not in exclude]
+        names = [n for n in self._order() if n not in exclude]
         wanted = requested_provider.get()
+        if wanted and wanted.startswith("groq"):  # the backend pins "Groq" for the job; which key is ours to pick
+            wanted = None
         if wanted in names and not self.hard_down(wanted) and self.fits(wanted, est_tokens):
             return wanted
         live = [n for n in names if not self.hard_down(n)]
