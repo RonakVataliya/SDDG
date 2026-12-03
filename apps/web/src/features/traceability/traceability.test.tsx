@@ -83,7 +83,7 @@ describe('Drift warning', () => {
   })
 })
 
-describe('Naming consistency', () => {
+describe('Hand over has no naming warning', () => {
   /** A second diagram that calls the same model item (it_1) something else. */
   function seedSecondDiagram(actorName: string, actorId = 'it_1') {
     const model: UseCaseModel = {
@@ -99,32 +99,12 @@ describe('Naming consistency', () => {
     save()
   }
 
-  it('flags one item named two ways and applies the chosen name to every diagram', async () => {
+  it('shows no naming warning on Hand over, even when one item is named two ways', async () => {
     seedDiagram()
     seedSecondDiagram('Library staff')
-    const user = userEvent.setup()
-    renderApp('/projects/pr_1/coverage')
-
-    const flag = await screen.findByText(/The same item is called/)
-    expect(flag).toHaveTextContent('“Librarian”')
-    expect(flag).toHaveTextContent('“Library staff”')
-
-    await user.click(screen.getByRole('radio', { name: 'Librarian' }))
-    await user.click(screen.getByRole('button', { name: /Apply this name to all diagrams/ }))
-
-    expect(await screen.findByText('Renamed to "Librarian" on 1 diagram.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText(/The same item is called/)).not.toBeInTheDocument())
-    const newest = getDb().diagrams.at(-1)!
-    expect(newest.parent_id).toBe('dg_2') // a new version; dg_2 itself is kept
-    expect(newest.model!.actors[0].name).toBe('Librarian')
-    expect(getDb().diagrams.find((d) => d.id === 'dg_2')!.model!.actors[0].name).toBe('Library staff')
-  })
-
-  it('does not flag two different items that share a name', async () => {
-    seedDiagram()
-    seedSecondDiagram('Librarian', 'it_9') // a different model item that happens to share the name
     renderApp('/projects/pr_1/coverage')
     await screen.findByTestId('coverage-totals')
+    expect(screen.queryByText(/named differently/)).not.toBeInTheDocument()
     expect(screen.queryByText(/The same item is called/)).not.toBeInTheDocument()
   })
 })

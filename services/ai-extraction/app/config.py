@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     # Server-side only. Never echoed in responses or logs. Free tier:
     # https://console.groq.com/docs/rate-limits
     GROQ_API_KEY: str = Field(default="", repr=False)
+    # Up to 4 more Groq keys, each from a separate Groq account (limits are per account, not per key). Each one
+    # becomes provider groq_2..groq_5 with the GROQ_* model and limits; the keys take turns call by call.
+    GROQ_API_KEY_2: str = Field(default="", repr=False)
+    GROQ_API_KEY_3: str = Field(default="", repr=False)
+    GROQ_API_KEY_4: str = Field(default="", repr=False)
+    GROQ_API_KEY_5: str = Field(default="", repr=False)
     GROQ_MODEL: str = "openai/gpt-oss-120b"
     GROQ_TEMPERATURE: float = 0.0  # consistency (plan 3.5)
     GROQ_MAX_OUTPUT_TOKENS: int = 16384  # gpt-oss counts its hidden reasoning here; 8192 cut long specs off

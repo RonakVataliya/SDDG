@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { DiagramType } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import { useDiagramDetails, useDiagrams, useItems, useStatements } from '@/api/queries'
+import { useDiagramDetails, useDiagrams, useFlagSummary, useItems, useStatements } from '@/api/queries'
 import { Badge, RefTag } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -23,6 +23,7 @@ export function SearchPage() {
   const statements = useStatements(project.id)
   const items = useItems(project.id, undefined, 1)
   const diagrams = useDiagrams(project.id)
+  const flags = useFlagSummary(project.id)
   const details = useDiagramDetails(diagrams.data ?? []) // the list has no element labels; each diagram's own response does
 
   const [query, setQuery] = useState('')
@@ -30,7 +31,7 @@ export function SearchPage() {
   const [types, setTypes] = useState<DiagramType[]>([])
   const [missingId, setMissingId] = useState<string | null>(null)
 
-  const failed = [statements, items, diagrams, ...details].find((q) => q.isError)
+  const failed = [statements, items, diagrams, flags, ...details].find((q) => q.isError)
   if (failed) {
     return (
       <Notice tone="error" title="Couldn't load the project data">
@@ -38,7 +39,7 @@ export function SearchPage() {
       </Notice>
     )
   }
-  if (!statements.data || !items.data || !diagrams.data || details.some((q) => q.isPending)) {
+  if (!statements.data || !items.data || !diagrams.data || !flags.data || details.some((q) => q.isPending)) {
     return <PageLoading label="Loading search" />
   }
 
@@ -46,6 +47,7 @@ export function SearchPage() {
     statements: statements.data,
     items: items.data.items,
     diagrams: diagrams.data.map((d, i) => ({ ...d, elements: details[i].data?.elements })),
+    flags: flags.data,
     exportedIds: getExportedIds(),
   })
   const results = filterResults(all, { query, statuses, types })

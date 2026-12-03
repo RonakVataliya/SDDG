@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
-import { seedDiagram } from '@/test/seed'
+import { seedDiagram, seedProject } from '@/test/seed'
 import { markExported } from './exported'
 
 const SEARCH = '/projects/pr_1/search'
@@ -78,5 +78,14 @@ describe('Search page', () => {
     await user.click(await screen.findByLabelText('Exported'))
     expect(await screen.findByText('Library system · Use Case')).toBeInTheDocument()
     expect(screen.queryByText('Librarian')).not.toBeInTheDocument()
+  })
+
+  it('filters by Flagged using the project flags', async () => {
+    seedProject({ flagged: true }) // R-002 has an open flag; R-001 has none
+    const user = userEvent.setup()
+    renderApp(SEARCH)
+    await user.click(await screen.findByLabelText('Flagged'))
+    expect(await screen.findByText('The system should respond quickly.')).toBeInTheDocument()
+    expect(screen.queryByText(/librarian shall/i)).not.toBeInTheDocument()
   })
 })

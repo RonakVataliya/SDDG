@@ -1,4 +1,4 @@
-import type { DiagramType, ExtractedItem, RequirementStatement } from '@/api/client'
+import type { DiagramType, ExtractedItem, FlagSummary, RequirementStatement } from '@/api/client'
 import { typeLabel } from '@/features/generate/diagram-types'
 import { categoryLabel } from '@/features/review/labels'
 
@@ -29,12 +29,12 @@ type DiagramInput = { id: string; type: DiagramType; title: string; elements?: {
 /* ---------- statuses ---------- */
 
 /**
- * An item is flagged when the extractor attached a qualifier to it (low confidence, incomplete, …).
- * It stays unresolved until the user has edited it.
+ * Flags live on requirements (the /flags table): a requirement is flagged when it has any flag,
+ * and unresolved while one of them is still open. Items take the statuses of their requirements.
  */
-function itemStatuses(item: ExtractedItem): Status[] {
-  if (item.qualifiers.length === 0) return []
-  return item.origin === 'system-extracted' ? ['flagged', 'unresolved'] : ['flagged']
+function statementStatuses(summary: FlagSummary | undefined): Status[] {
+  if (!summary || summary.total === 0) return []
+  return summary.open > 0 ? ['flagged', 'unresolved'] : ['flagged']
 }
 
 /* ---------- building the list ---------- */
@@ -43,8 +43,10 @@ export function buildResults(input: {
   statements: RequirementStatement[]
   items: ExtractedItem[]
   diagrams: DiagramInput[]
+  flags: FlagSummary[]
   exportedIds: string[]
 }): SearchResult[] {
+  const byStatement = new Map(input.flags.map((f) => [f.statement_id, statementStatuses(f)]))
   const requirements = input.statements.map((s): SearchResult => ({
     kind: 'requirement',
     id: s.ref,
@@ -52,8 +54,7 @@ export function buildResults(input: {
     subtitle: 'Requirement',
     to: `../review?requirement=${s.ref}`,
     fields: [s.text],
-    // A requirement takes the statuses of the items extracted from it.
-    statuses: [...new Set(input.items.filter((i) => i.statement_ids.includes(s.id)).flatMap(itemStatuses))],
+    statuses: byStatement.get(s.id) ?? [],
   }))
 
   const items = input.items.map((i): SearchResult => ({
@@ -63,7 +64,7 @@ export function buildResults(input: {
     subtitle: categoryLabel[i.category],
     to: '../items',
     fields: [i.name],
-    statuses: itemStatuses(i),
+    statuses: [...new Set(i.statement_ids.flatMap((id) => byStatement.get(id) ?? []))],
   }))
 
   const diagrams = input.diagrams.map((d): SearchResult => ({

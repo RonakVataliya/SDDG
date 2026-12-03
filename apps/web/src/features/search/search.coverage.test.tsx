@@ -19,7 +19,7 @@ describe('search helpers', () => {
   })
 
   it('a diagram whose elements are not known yet is searched by its title only', () => {
-    const [r] = buildResults({ statements: [], items: [], diagrams: [{ id: 'dg_1', type: 'use_case', title: 'Main' }], exportedIds: [] })
+    const [r] = buildResults({ statements: [], items: [], diagrams: [{ id: 'dg_1', type: 'use_case', title: 'Main' }], flags: [], exportedIds: [] })
     expect(r.fields).toEqual(['Main'])
   })
 

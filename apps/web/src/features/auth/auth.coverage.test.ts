@@ -57,6 +57,22 @@ describe('mock sign-in adapter', () => {
     spy.mockRestore()
   })
 
+  it('refuses Google sign-in in demo mode, and resets the password of an account the link names', async () => {
+    const a = mockAdapter()
+    await expect(a.signInWithGoogle(`${window.location.origin}/projects`)).rejects.toThrow('Google sign-in is unavailable in demo mode.')
+    // the link names an address with no stored account: nothing to compare against, the reset still goes through
+    localStorage.setItem('sddg.mock.reset', JSON.stringify('gone@sddg.test'))
+    await expect(a.resetPassword('Library#42')).resolves.toBeUndefined()
+    expect(JSON.parse(localStorage.getItem('sddg.mock.reset') ?? 'null')).toBeNull() // the link is used up
+    // a stored account with a different password: the new one replaces it and the account counts as verified
+    // (other accounts are left alone)
+    const other = { email: 'other@sddg.test', password: 'Other#Pass12', verified: false }
+    localStorage.setItem(USERS, JSON.stringify([{ email: 'kept@sddg.test', password: 'Old#Pass12', verified: false }, other]))
+    localStorage.setItem('sddg.mock.reset', JSON.stringify('kept@sddg.test'))
+    await a.resetPassword('Library#42')
+    expect(JSON.parse(localStorage.getItem(USERS)!)).toEqual([{ email: 'kept@sddg.test', password: 'Library#42', verified: true }, other])
+  })
+
   it('builds the verification link from the current origin', () => {
     expect(verifyRedirectUrl()).toBe(`${window.location.origin}/verify-email`)
   })
@@ -188,5 +204,50 @@ describe('Supabase sign-in adapter', () => {
     expect(supa.resend.mock.calls[0][0]).toMatchObject({ type: 'signup', email: 'a@b.c' })
     supa.resend.mockResolvedValue({ error: { message: 'm', status: 429 } })
     await expect(auth.resendVerification('a@b.c')).rejects.toMatchObject({ code: 'rate_limited' })
+  })
+
+  it('asks the backend for a reset email and reports every kind of failure in plain words', async () => {
+    const auth = await load()
+    const reply = (status: number, body?: unknown) =>
+      Promise.resolve(new Response(body === undefined ? 'not json' : JSON.stringify(body), { status }))
+    const fetch = vi.fn().mockReturnValue(reply(202, { detail: 'sent' }))
+    vi.stubGlobal('fetch', fetch)
+    await auth.requestPasswordReset('  a@b.c ')
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/auth\/forgot-password$/)
+    expect(JSON.parse(init.body)).toEqual({ email: 'a@b.c', redirect_to: `${window.location.origin}/reset-password` })
+
+    const cases: [Promise<Response>, string | undefined, string][] = [
+      [reply(429, { detail: 'Slow down.' }), 'rate_limited', 'Slow down.'],
+      [reply(429), 'rate_limited', 'Too many attempts. Wait a few minutes, then try again.'],
+      [reply(400), 'link_expired', 'This reset link has expired or was already used. Request a new one.'],
+      [reply(422, { detail: ['not', 'text'] }), 'weak_password', 'Choose a different password.'],
+      [reply(503, { detail: 'The account service is unreachable.' }), undefined, 'The account service is unreachable.'],
+      [reply(500), undefined, 'Something went wrong. Try again.'],
+      [Promise.reject(new TypeError('offline')), undefined, 'Could not reach the server. Check your connection and try again.'],
+    ]
+    for (const [response, code, message] of cases) {
+      fetch.mockReturnValueOnce(response)
+      const err = await auth.requestPasswordReset('a@b.c').catch((e: AuthError) => e)
+      expect(err).toMatchObject({ code, message })
+    }
+    vi.unstubAllGlobals()
+  })
+
+  it('resets the password with the recovery session from the link, then signs out locally', async () => {
+    const auth = await load()
+    const fetch = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetch)
+    supa.getSession.mockResolvedValue({ data: { session: null } })
+    await expect(auth.resetPassword('Library#42')).rejects.toMatchObject({ code: 'link_expired' })
+    expect(fetch).not.toHaveBeenCalled()
+
+    supa.getSession.mockResolvedValue({ data: { session: { access_token: 'recovery', user: {} } } })
+    await auth.resetPassword('Library#42')
+    const [url, init] = fetch.mock.calls[0]
+    expect(url).toMatch(/\/auth\/reset-password$/)
+    expect(JSON.parse(init.body)).toEqual({ access_token: 'recovery', password: 'Library#42' })
+    expect(supa.signOut).toHaveBeenLastCalledWith({ scope: 'local' })
+    vi.unstubAllGlobals()
   })
 })

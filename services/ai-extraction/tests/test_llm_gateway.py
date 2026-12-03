@@ -484,3 +484,31 @@ def test_five_concurrent_jobs_under_tight_limits_finish_without_a_single_429(mon
     assert len(done) == 5 and len(sent) == 30
     assert rejected == []  # zero 429s: throttled before the call, not retried after it
     assert max(waited) > 500  # calls really waited for the window
+
+
+def test_extra_groq_keys_take_turns_and_gemini_is_the_fallback():
+    gw = gateway(GROQ_API_KEY_2="g2", GROQ_API_KEY_3="g3", GROQ_API_KEY_5="g5")
+    assert list(gw.providers) == ["groq", "groq_2", "groq_3", "groq_5", "gemini"]  # unset key 4 is skipped
+    token = requested_provider.set("groq")  # the backend pins Groq for the job: any key may serve it
+    try:
+        assert [gw.choose(100) for _ in range(5)] == ["groq", "groq_2", "groq_3", "groq_5", "groq"]
+        for key in ("groq", "groq_2", "groq_3", "groq_5"):
+            gw.limiters[key].cool_down(10_000)  # every key out for longer than LLM_MAX_WAIT_SECONDS
+        assert gw.choose(100) == "gemini"
+    finally:
+        requested_provider.reset(token)
+
+
+def test_a_groq_pinned_job_stays_on_groq_keys_while_they_only_have_a_wait():
+    gw = gateway(GROQ_API_KEY_2="g2")
+    token = requested_provider.set("groq")
+    try:
+        gw.limiters["groq"].cool_down(30)  # longer than the 20 s failover wait, not hard-down
+        assert gw.choose(100) == "groq_2"  # the free key, not the next one in turn
+        gw.limiters["groq_2"].cool_down(30)
+        assert gw.choose(100).startswith("groq")  # every key waits: still Groq, never Gemini mid-job
+    finally:
+        requested_provider.reset(token)
+    calls = [{"provider": "groq", "model": "m"}, {"provider": "groq_2", "model": "m"}]
+    from app.llm.gateway import usage_header
+    assert json.loads(usage_header(calls))["mixed_models"] is False  # two keys of one provider are not mixed

@@ -1,23 +1,29 @@
-import type { ExtractedItem, RequirementStatement } from '@/api/client'
+import type { ExtractedItem, FlagSummary, RequirementStatement } from '@/api/client'
 import { buildResults, filterResults, findById, looksLikeId, STATUSES, type Filters } from './search'
 
 const statements: RequirementStatement[] = [
   { id: 'st_1', ref: 'R-001', text: 'The librarian shall issue a book to a member.', source: { document: 'Pasted text' } },
   { id: 'st_2', ref: 'R-002', text: 'The system shall send overdue notices.', source: { document: 'Pasted text' } },
+  { id: 'st_3', ref: 'R-003', text: 'A member may renew a loan.', source: { document: 'Pasted text' } },
 ]
 const item = (over: Partial<ExtractedItem>): ExtractedItem => ({
   id: 'it_1', category: 'actor', name: 'Librarian', origin: 'system-extracted', qualifiers: [], statement_ids: ['st_1'], ...over,
 })
 const items: ExtractedItem[] = [
   item({}), // clean
-  item({ id: 'it_2', category: 'process', name: 'Send notice', qualifiers: ['low-confidence'], statement_ids: ['st_2'] }), // flagged + unresolved
-  item({ id: 'it_3', name: 'Member', qualifiers: ['minimal'], origin: 'user-edited' }), // flagged, already resolved
+  item({ id: 'it_2', category: 'process', name: 'Send notice', statement_ids: ['st_2'] }), // from R-002: open flag
+  item({ id: 'it_3', name: 'Member', statement_ids: ['st_3'] }), // from R-003: flag already resolved
+]
+// The real backend never sets qualifiers; flags come from /flags/summary, per requirement.
+const flags: FlagSummary[] = [
+  { statement_id: 'st_2', statement_ref: 'R-002', total: 1, open: 1, types: ['ambiguous'] },
+  { statement_id: 'st_3', statement_ref: 'R-003', total: 1, open: 0, types: ['ambiguous'] },
 ]
 const diagrams = [
   { id: 'dg_1', type: 'use_case' as const, title: 'Library system · Use Case', elements: [{ label: 'Librarian' }, { label: 'Issue book' }] },
   { id: 'dg_2', type: 'class' as const, title: 'Loan classes', elements: [{ label: 'Loan' }] },
 ]
-const all = buildResults({ statements, items, diagrams, exportedIds: ['dg_2'] })
+const all = buildResults({ statements, items, diagrams, flags, exportedIds: ['dg_2'] })
 
 const none: Filters = { query: '', statuses: [], types: [] }
 const ids = (f: Partial<Filters>) => filterResults(all, { ...none, ...f }).map((r) => r.id)
@@ -44,9 +50,9 @@ describe('ID search', () => {
 })
 
 describe('status filters', () => {
-  it('Flagged: anything with a qualifier, and requirements built from it', () =>
-    expect(ids({ statuses: ['flagged'] })).toEqual(['R-001', 'R-002', 'it_2', 'it_3']))
-  it('Unresolved: flagged and not yet edited by the user', () =>
+  it('Flagged: requirements with any flag, and items extracted from them', () =>
+    expect(ids({ statuses: ['flagged'] })).toEqual(['R-002', 'R-003', 'it_2', 'it_3']))
+  it('Unresolved: requirements with an open flag, and their items', () =>
     expect(ids({ statuses: ['unresolved'] })).toEqual(['R-002', 'it_2']))
   it('Exported: diagrams the user exported', () => expect(ids({ statuses: ['exported'] })).toEqual(['dg_2']))
   it('several statuses combine with OR', () =>
@@ -88,7 +94,7 @@ describe('details', () => {
     expect(all.find((r) => r.id === 'R-001')).toEqual({
       kind: 'requirement', id: 'R-001', title: 'The librarian shall issue a book to a member.', subtitle: 'Requirement',
       to: '../review?requirement=R-001', fields: ['The librarian shall issue a book to a member.'],
-      statuses: ['flagged'], // from the flagged item Member, not from the clean item Librarian
+      statuses: [], // R-001 has no flags
     })
     expect(all.find((r) => r.id === 'it_1')).toMatchObject({ kind: 'item', to: '../items', statuses: [] })
     expect(all.find((r) => r.id === 'dg_1')).toMatchObject({ kind: 'diagram', subtitle: 'Use Case diagram', diagramType: 'use_case' })
@@ -102,5 +108,13 @@ describe('details', () => {
       { value: 'unresolved', label: 'Unresolved' },
       { value: 'exported', label: 'Exported' },
     ])
+  })
+})
+
+describe('flag summaries with no flags', () => {
+  it('give a requirement no status', () => {
+    const empty: FlagSummary[] = [{ statement_id: 'st_1', statement_ref: 'R-001', total: 0, open: 0, types: [] }]
+    const results = buildResults({ statements, items: [], diagrams: [], flags: empty, exportedIds: [] })
+    expect(results.find((r) => r.id === 'R-001')?.statuses).toEqual([])
   })
 })

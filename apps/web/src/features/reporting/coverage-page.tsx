@@ -8,7 +8,6 @@ import { Notice } from '@/components/ui/notice'
 import { PageLoading, Spinner } from '@/components/ui/spinner'
 import { typeLabel } from '@/features/generate/diagram-types'
 import { StepHeading } from '@/features/input/input-page'
-import { NamingFlag } from '@/features/traceability/naming-flag'
 import { zipFilename } from '@/features/viewer/export-formats'
 import { plural } from '@/lib/utils'
 import { useWorkspace } from '@/routes/workspace-layout'
@@ -80,11 +79,8 @@ export function CoveragePage() {
         <Notice title="No requirements yet">Add requirements on the Input step to see which diagrams cover them.</Notice>
       ) : (
         <>
-          {/* The same model item named differently across diagrams, with "Apply this name to all diagrams". */}
-          <NamingFlag projectId={project.id} role={project.role} />
           <p className="text-sm text-slate" data-testid="coverage-totals">
-            {plural(data.total, 'requirement')} · {data.with_diagrams} covered by a diagram · {data.not_represented} not represented ·{' '}
-            {data.with_open_flags} with open issues
+            {plural(data.total, 'requirement')} · {data.with_diagrams} covered by a diagram · {data.not_represented} not represented
           </p>
           <ul className="divide-y divide-rule rounded-xl border border-rule bg-field">
             {data.rows.map((r) => (
@@ -92,11 +88,6 @@ export function CoveragePage() {
                 <RefTag>{r.ref}</RefTag>
                 <span className="min-w-0 flex-1">{r.text}</span>
                 <span className="flex flex-wrap items-center gap-2 text-sm">
-                  {r.open_flags.map((f) => (
-                    <Badge key={f} tone="amber" className="capitalize">
-                      {f}
-                    </Badge>
-                  ))}
                   {r.diagrams.length === 0 ? (
                     <Badge tone="danger">Not represented</Badge>
                   ) : (

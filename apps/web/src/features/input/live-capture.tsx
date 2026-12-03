@@ -81,10 +81,9 @@ export function LiveCapture({
   const failures = useRef(0)
   const activeRef = useRef(false)
   const abort = useRef<AbortController | null>(null)
-  const emitRef = useRef<(text: string, speaker: Speaker) => void>(() => {})
   // The last lines added: the same sentence heard again (echo through the mic, a re-sent piece) is skipped.
   const recent = useRef<string[]>([])
-  emitRef.current = (text, speaker) => {
+  function emit(text: string, speaker: Speaker) {
     const lines = transcriptLines(text).filter((l) => !recent.current.some((r) => sameLine(r, l)))
     if (lines.length === 0) return
     recent.current = [...recent.current, ...lines].slice(-8)
@@ -93,9 +92,11 @@ export function LiveCapture({
     onText(out)
     if (extensionActive.current) postToExtension({ type: 'transcript', lines: out }) // shown in the extension popup
   }
+  const emitRef = useRef(emit) // read by callbacks created earlier, so they use this render's labelSpeakers and onText
+  emitRef.current = emit
 
   const lang = LANGUAGES.find((l) => l.id === language)!
-  const browserSpeech = typeof window !== 'undefined' ? speechRecognitionCtor() : null
+  const browserSpeech = speechRecognitionCtor()
   const usesServer = mode === 'meeting' || !browserSpeech
 
   const stop = useCallback(() => {

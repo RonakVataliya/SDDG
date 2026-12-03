@@ -93,3 +93,29 @@ del os.environ["SUPABASE_URL"]
 assert c.post("/api/v1/auth/reset-password", json={"access_token": "recovery", "password": "Abcdef12!"}).status_code == 503
 assert c.post("/api/v1/auth/forgot-password", json={"email": "b@example.com"}).status_code == 202
 print("forgot/reset password tests passed")
+
+# --- branches the cases above do not reach
+os.environ["SUPABASE_URL"] = "https://sb.example.com"
+ra._hits.clear()
+ra.httpx.post = fake("post", 502)
+assert c.post("/api/v1/auth/forgot-password", json={"email": "c@example.com"}).status_code == 503
+ok = {"access_token": "recovery", "password": "Abcdef12!"}
+ra.httpx.put = fake("put")
+ra.httpx.post = fake("post", raise_=ra.httpx.ConnectError("down"))  # global sign-out fails: the password is still changed
+assert c.post("/api/v1/auth/reset-password", json=ok).status_code == 200
+ra.httpx.put = fake("put", raise_=ra.httpx.ConnectError("down"))
+assert c.post("/api/v1/auth/reset-password", json=ok).status_code == 503
+class NotJson(R):
+    def json(self): raise ValueError("not json")
+ra.httpx.put = lambda url, **kw: NotJson(401)
+assert c.post("/api/v1/auth/reset-password", json=ok).status_code == 400
+ra.httpx.put = fake("put", 429)
+assert c.post("/api/v1/auth/reset-password", json=ok).status_code == 429
+# sliding window: an expired hit is dropped; empty keys are pruned once the table passes 10 000 keys
+ra._hits.clear()
+ra._hits["old"].append(ra.monotonic() - ra.WINDOW_SECONDS - 1)
+assert ra._allow("old", 1) and len(ra._hits["old"]) == 1
+for i in range(10_001):
+    ra._hits[f"k{i}"]
+assert ra._allow("new", 1) and set(ra._hits) == {"old", "new"}
+print("reset password edge cases passed")

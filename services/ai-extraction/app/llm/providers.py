@@ -6,7 +6,7 @@ page for the exact model and tier and set them in .env (DECISIONS.md records wha
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.llm.limiter import Limits
 
@@ -62,4 +62,8 @@ def load_providers(s) -> dict[str, ProviderSpec]:
         order = [p.strip() for p in s.LLM_PROVIDERS.split(",") if p.strip() in specs]
     else:  # default: LLM_PROVIDER first, the other stays usable as a fallback
         order = [s.LLM_PROVIDER] + [p for p in specs if p != s.LLM_PROVIDER]
-    return {name: specs[name] for name in order}
+    # Extra Groq keys sit right after "groq" wherever it is in the order, each as its own provider with its own limiter.
+    extra = {f"groq_{i}": key for i in range(2, 6) if (key := getattr(s, f"GROQ_API_KEY_{i}", ""))}
+    order = [n for p in order for n in ([p, *extra] if p == "groq" else [p])]
+    return {name: specs[name] if name in specs else replace(specs["groq"], name=name, api_key=extra[name])
+            for name in order}
