@@ -349,4 +349,3 @@ def test_releasing_a_lease_twice_counts_once():
     assert lim.status()["in_flight"] == 1 and lease.entry[1] == 3
     lim.release(other)
     assert lim.status()["in_flight"] == 0
-

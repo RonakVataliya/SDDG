@@ -20,6 +20,7 @@ export interface AuthAdapter {
   onChange(cb: (session: Session | null) => void): () => void
   signUp(email: string, password: string): Promise<SignUpResult>
   signIn(email: string, password: string): Promise<Session>
+  signInWithGoogle(redirectTo: string): Promise<void>
   signOut(): Promise<void>
   resendVerification(email: string): Promise<void>
   /** Emails a reset link. Resolves the same way whether or not the address has an account. */
@@ -101,6 +102,13 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
       const { data, error } = await client.auth.signInWithPassword({ email, password })
       if (error) throw mapError(error)
       return toSession(data.session)!
+    },
+    async signInWithGoogle(redirectTo) {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo },
+      })
+      if (error) throw mapError(error)
     },
     async signOut() {
       // 'global' revokes the refresh token on the server, not just the local copy.
@@ -188,6 +196,9 @@ export function mockAdapter(): AuthAdapter {
       write(SESSION_KEY, session)
       emit(session)
       return session
+    },
+    async signInWithGoogle() {
+      throw new AuthError('Google sign-in is unavailable in demo mode.')
     },
     async signOut() {
       write(SESSION_KEY, null)

@@ -229,7 +229,7 @@ export function InputPage() {
         {activeTab === 'paste' && (
           <>
             {overLimit && (
-              <Notice tone="error" title={`This is ${(text.length - MAX_CHARS).toLocaleString()} characters over the ${MAX_CHARS.toLocaleString()} limit.`}>
+              <Notice tone="error" title={`This is ${(text.length - MAX_CHARS).toLocaleString('en-US')} characters over the ${MAX_CHARS.toLocaleString('en-US')} limit.`}>
                 Split it into two submissions; the second one adds to the first.
               </Notice>
             )}
@@ -291,7 +291,7 @@ export function InputPage() {
               />
               <div className="flex flex-wrap items-center gap-3 border-t border-rule px-4 py-3">
                 <span id="requirements-count" className={cn('font-mono text-[11.5px]', overLimit || overProject ? 'text-danger' : 'text-slate')}>
-                  {text.length.toLocaleString()} / {MAX_CHARS.toLocaleString()} characters · counts as {pages} of {MAX_PROJECT_PAGES} pages
+                  {text.length.toLocaleString('en-US')} / {MAX_CHARS.toLocaleString('en-US')} characters · counts as {pages} of {MAX_PROJECT_PAGES} pages
                   {text.length > 0 && !overLimit && !overProject && ` · ${plural(remainingProjectPages - pages, 'page')} remaining`}
                 </span>
                 {consent.data?.consented && (
@@ -501,7 +501,7 @@ function validateFile(file: File): string | null {
   }
   if (file.size === 0) return 'The file is empty.'
   if (file.size > MAX_FILE_BYTES) {
-    return `File size is ${(file.size / (1024 * 1024)).toFixed(2)} MB (${file.size.toLocaleString()} bytes); the maximum allowed size is 10 MB (10 × 1,048,576 bytes).`
+    return `File size is ${(file.size / (1024 * 1024)).toFixed(2)} MB (${file.size.toLocaleString('en-US')} bytes); the maximum allowed size is 10 MB (10 × 1,048,576 bytes).`
   }
   return null
 }
