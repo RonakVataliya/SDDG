@@ -25,16 +25,16 @@ SDDG was built as the semester project of **Group 27** for **IT314 Software Engi
 
 | # | Name | Student ID | GitHub |
 |---|------|-----------|--------|
-| 1 | Lakshya Sutariya | 202401220 | [@LakshyaSutariya](https://github.com/LakshyaSutariya) |
-| 2 | Vataliya Ronak Jigneshkumar | 202401241 | [@RonakVataliya](https://github.com/RonakVataliya) |
-| 3 | Jainish TBD | 202401246 | [@jainish202401246](https://github.com/jainish202401246) |
-| 4 | Madhav TBD | 202401260 | TBD |
-| 5 | Naisargi Chaudhari | 202401411 | TBD |
-| 6 | Kavya Patel | 202401428 | [@kavya-patel1310](https://github.com/kavya-patel1310) |
-| 7 | Triambika TBD | 202401486 | [@Triambika202401486](https://github.com/Triambika202401486) |
-| 8 | Nitin Burra | 202401487 | [@nitinburra21](https://github.com/nitinburra21) |
-| 9 | Raj Sutariya | TBD | TBD |
-| 10 | Vyom Patel | TBD | [@Cipher626](https://github.com/Cipher626) |
+| 1 | Lakshya Sutariya | 202401220 |
+| 2 | Vataliya Ronak Jigneshkumar | 202401241 |
+| 3 | Jainish TBD | 202401246 |
+| 4 | Madhav TBD | 202401260 |
+| 5 | Naisargi Chaudhari | 202401411 |
+| 6 | Kavya Patel | 202401428 |
+| 7 | Triambika TBD | 202401486 |
+| 8 | Nitin Burra | 202401487 |
+| 9 | Raj Sutariya | 202401220 |
+| 10 | Vyom Patel | 202401245 |
 
 ---
 
@@ -479,8 +479,32 @@ The SDDG page, not the extension, sends each audio piece to the API with the sig
 
 ## Project documents
 
-| Document | Path |
-|----------|------|
+| Category | Document | Path |
+|----------|----------|------|
+| Requirements | Software Requirements Specification | [`docs/Requirements/Software_Requirements_Specification.pdf`](docs/Requirements/Software_Requirements_Specification.pdf) |
+| Requirements | Use Cases | [`docs/Requirements/Use_Cases.pdf`](docs/Requirements/Use_Cases.pdf) |
+| Requirements | User Stories | [`docs/Requirements/User_Stories.pdf`](docs/Requirements/User_Stories.pdf) |
+| Requirements | Requirements Not Implemented | [`docs/Requirements/Requirements_Not_Implemented.pdf`](docs/Requirements/Requirements_Not_Implemented.pdf) |
+| Design | Design Diagrams | [`docs/Design/Design_Diagrams.pdf`](docs/Design/Design_Diagrams.pdf) |
+| Design | System Design | [`docs/Design/System_Design.pdf`](docs/Design/System_Design.pdf) |
+| Design | Object Design | [`docs/Design/Object_Design.pdf`](docs/Design/Object_Design.pdf) |
+| Design | Technology Stack and design decisions | [`docs/Design/SDDG Technology Stack.pdf`](docs/Design/SDDG%20Technology%20Stack.pdf) |
+| Sprints | Sprint 1 Details | [`docs/Sprints/Sprint_1_Details.pdf`](docs/Sprints/Sprint_1_Details.pdf) |
+| Sprints | Sprint 2 Details | [`docs/Sprints/Sprint_2_Details.pdf`](docs/Sprints/Sprint_2_Details.pdf) |
+| Sprints | Sprint 3 Details | [`docs/Sprints/Sprint_3_Details.pdf`](docs/Sprints/Sprint_3_Details.pdf) |
+| Sprints | Sprint 4 Details | [`docs/Sprints/Sprint_4_Details.pdf`](docs/Sprints/Sprint_4_Details.pdf) |
+| Testing | Unit Testing | [`docs/Testing/Unit_Testing.pdf`](docs/Testing/Unit_Testing.pdf) |
+| Testing | GUI Testing | [`docs/Testing/GUI_Testing.pdf`](docs/Testing/GUI_Testing.pdf) |
+| Testing | Mutation Testing | [`docs/Testing/Mutation_Testing.pdf`](docs/Testing/Mutation_Testing.pdf) |
+| Testing | Non-Functional Testing | [`docs/Testing/Non_Functional_Testing.pdf`](docs/Testing/Non_Functional_Testing.pdf) |
+| Testing | System Testing | [`docs/Testing/System_Testing.pdf`](docs/Testing/System_Testing.pdf) |
+| Research | Stakeholder Elicitation | [`docs/research/Stackholder_Ellicitation.pdf`](docs/research/Stackholder_Ellicitation.pdf) |
+| Research | Concept Poster | [`docs/research/Concept_Poster.pdf`](docs/research/Concept_Poster.pdf) |
+| Contribution | Group 27 Contribution | [`docs/Contribution/Group27_Contribution.pdf`](docs/Contribution/Group27_Contribution.pdf) |
+| Presentation | Group 27 Presentation (PDF) | [`docs/Presentation/SDDG_Group27_Presentation.pdf`](docs/Presentation/SDDG_Group27_Presentation.pdf) |
+| Presentation | Group 27 Presentation (PPTX) | [`docs/Presentation/SDDG_Group27_Presentation.pptx`](docs/Presentation/SDDG_Group27_Presentation.pptx) |
+
+----------|------|
 | Software Requirements (functional and non-functional) | [`docs/Requirements/Requirements_SDDG.pdf`](docs/Requirements/Requirements_SDDG.pdf) |
 | Product Backlog | [`docs/Requirements/SDDG_Product_Backlog.pdf`](docs/Requirements/SDDG_Product_Backlog.pdf) |
 | Technology Stack and design decisions | [`docs/Designs/SDDG Technology Stack.pdf`](docs/Designs/SDDG%20Technology%20Stack.pdf) |
