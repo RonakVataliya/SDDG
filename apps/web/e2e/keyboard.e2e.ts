@@ -18,6 +18,9 @@ test('log in using only the keyboard', async ({ page }) => {
 
   await tabTo(page, page.getByLabel('Email'))
   await page.keyboard.type('keys@sddg.test')
+  // The "Forgot password?" link sits between the email and password fields in tab order
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused()
   await page.keyboard.type(PASSWORD)

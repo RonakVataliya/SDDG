@@ -45,6 +45,15 @@ function clientFields(body: ClientBody) {
 
 let coldStartRemaining = env.mockColdStart ? 4 : 0
 
+const MOCK_MEETING_LINES = [
+  'The librarian shall be able to register a new member with their name and email.',
+  'Members can search the catalogue by title, author or ISBN.',
+  'The system shall send a reminder email two days before a book is due.',
+  'A member can reserve a book that is currently on loan.',
+  'The librarian shall see a list of overdue loans every morning.',
+]
+let mockMeetingIndex = 0
+
 /** Resolves the caller from the bearer token: a mock token or a real Supabase JWT. */
 function caller(request: Request): string | null {
   const token = request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
@@ -325,6 +334,42 @@ export const handlers = [
         }
       }
       return HttpResponse.json(getDb().documents?.[p.id] ?? [])
+    }),
+  ),
+
+  // Document text preview: the text goes to the input box; nothing is stored and no AI runs.
+  http.post(
+    u('/projects/:project_id/documents/extract-text'),
+    authed(async ({ email, params, request }) => {
+      const p = ownedProject(email, params.project_id)
+      if (!p) return notFound()
+      // jsdom/undici can stall reading multipart bodies; the x-filename header carries the name regardless.
+      const timeout = <T,>(ms: number, v: T) => new Promise<T>((r) => setTimeout(() => r(v), ms))
+      const form = await Promise.race([request.formData().catch(() => null), timeout(100, null)])
+      const file = (form?.get('file') as File | null) ?? null
+      const header = request.headers.get('x-filename')
+      const name = header ? decodeURIComponent(header) : file?.name || ''
+      if (!name && !file) return fail(422, "No file was uploaded. Send a PDF or DOCX in the 'file' form field.")
+      const ext = name.slice(name.lastIndexOf('.')).toLowerCase()
+      if (ext !== '.pdf' && ext !== '.docx')
+        return fail(415, 'Unsupported file type. Supported file types are PDF (.pdf) and DOCX (.docx).')
+      if ((file?.size ?? 0) > 10 * 1024 * 1024) return fail(413, 'The file is larger than 10 MB.')
+      if (/empty/i.test(name)) return fail(422, 'This PDF has no extractable text. Scanned/image-only PDFs are not supported.')
+      const raw = file ? await Promise.race([file.text().catch(() => ''), timeout(100, '')]) : ''
+      const text = /FR|shall|want/.test(raw) ? raw : /srs|test/i.test(name) ? TEST_SRS_PDF_TEXT : SAMPLE_REQUIREMENTS
+      return HttpResponse.json({ filename: name, text, page_count: Math.max(1, Math.ceil(text.length / 3000)), warning: null })
+    }),
+  ),
+
+  // Live meeting capture: each audio chunk becomes the next line of a scripted client meeting.
+  http.post(
+    u('/projects/:project_id/transcribe'),
+    authed(async ({ email, params }) => {
+      if (!ownedProject(email, params.project_id)) return notFound()
+      if (getDb().consent[email]?.version !== AI_SECTION_VERSION)
+        return fail(403, 'Agree to AI processing before using live transcription.', 'consent_required')
+      const text = MOCK_MEETING_LINES[mockMeetingIndex++ % MOCK_MEETING_LINES.length]
+      return HttpResponse.json({ text })
     }),
   ),
 

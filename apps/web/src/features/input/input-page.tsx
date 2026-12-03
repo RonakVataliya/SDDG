@@ -10,9 +10,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { extractDocumentText } from '@/api/capture'
 import type { ProjectDocument } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
-import { keys, useConsent, useDeleteDocument, useDocuments, useJob, useSubmitInput, useUploadDocument } from '@/api/queries'
+import { keys, useConsent, useDeleteDocument, useDocuments, useJob, useSubmitInput } from '@/api/queries'
 import { JobProgress } from '@/components/job-progress'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -23,6 +24,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { ConsentDialog } from '@/features/privacy/consent-dialog'
 import { useCanEdit, useWorkspace } from '@/routes/workspace-layout'
 import { cn, formatBytes, MAX_DOCUMENTS_PER_PROJECT, MAX_FILE_BYTES, MAX_PROJECT_PAGES, pastedPageCount, plural } from '@/lib/utils'
+import { ConfirmRequirementsDialog } from './confirm-requirements-dialog'
+import { LiveCapture } from './live-capture'
 import { RequirementSteps } from './requirement-steps'
 import { SAMPLE_REQUIREMENTS, SAMPLE_USER_STORIES } from './sample'
 
@@ -37,11 +40,17 @@ export function InputPage() {
   const [activeTab, setActiveTab] = useState<'paste' | 'upload'>('paste')
   const [text, setText] = useState('')
   const [consentOpen, setConsentOpen] = useState(false)
-  const [pendingFile, setPendingFile] = useState<File | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [capturing, setCapturing] = useState(false)
+  // Where the text in the box came from, shown when confirming (typed text needs no label).
+  const [sources, setSources] = useState<string[]>([])
+  const [docNotice, setDocNotice] = useState<{ filename: string; pages: number; warning: string | null } | null>(null)
+  const [reading, setReading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [deletingDoc, setDeletingDoc] = useState<ProjectDocument | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const consent = useConsent()
   // "Terms changed" wording only for someone who agreed to an older AI section. Until the answer is in
@@ -49,7 +58,6 @@ export function InputPage() {
   const renewal = consent.data ? !!consent.data.policy_version : true
   const submit = useSubmitInput(project.id)
   const documentsQuery = useDocuments(project.id)
-  const uploadDoc = useUploadDocument(project.id)
   const deleteDoc = useDeleteDocument(project.id)
 
   const documents = documentsQuery.data ?? []
@@ -74,6 +82,8 @@ export function InputPage() {
   useEffect(() => {
     if (activeTab === 'paste' && job?.status === 'succeeded') {
       setText('')
+      setSources([])
+      setDocNotice(null)
       void qc.invalidateQueries({ queryKey: keys.project(project.id) }).then(() => navigate('../review'))
     } else if (job?.status === 'succeeded' || job?.status === 'failed') {
       void qc.invalidateQueries({ queryKey: keys.project(project.id) })
@@ -86,6 +96,28 @@ export function InputPage() {
   const remainingProjectPages = Math.max(0, MAX_PROJECT_PAGES - totalDocumentPages)
   const overProject = pages > remainingProjectPages
   const formatWarning = checkFormatWarnings(text)
+
+  // Follow the newest captured line, like a live caption.
+  useEffect(() => {
+    const box = textareaRef.current
+    if (capturing && box) box.scrollTop = box.scrollHeight
+  }, [capturing, text])
+
+  const addSource = (label: string) => setSources((s) => (s.includes(label) ? s : [...s, label]))
+
+  /** Adds text at the end of the box, on a new line (a blank line between separate blocks). */
+  function appendText(addition: string, blankLine = false) {
+    setText((current) => {
+      if (!current.trim()) return addition
+      const sep = current.endsWith('\n') ? (blankLine && !current.endsWith('\n\n') ? '\n' : '') : blankLine ? '\n\n' : '\n'
+      return current + sep + addition
+    })
+  }
+
+  function onCapturedLines(lines: string[]) {
+    addSource('Meeting capture')
+    appendText(lines.join('\n'))
+  }
 
   async function send() {
     setWatchedJobId(null)
@@ -109,52 +141,37 @@ export function InputPage() {
     void send()
   }
 
-  async function performUpload(file: File) {
+  /** Reads a PDF / DOCX on the server (no AI, nothing stored) and puts its text in the box for review. */
+  async function pickFile(file: File | undefined) {
+    if (!file) return
     setUploadError(null)
-    const err = validateFile(file, documents.length, totalDocumentPages)
+    const err = validateFile(file)
     if (err) {
       setUploadError(err)
       return
     }
+    setReading(true)
     try {
-      const res = await uploadDoc.mutateAsync(file)
-      if (res?.job?.id) setWatchedJobId(res.job.id)
-      if (fileInputRef.current) fileInputRef.current.value = ''
+      const doc = await extractDocumentText(project.id, file)
+      appendText(doc.text.trim(), true)
+      addSource(`${doc.filename} (${plural(doc.page_count, 'page')})`)
+      setDocNotice({ filename: doc.filename, pages: doc.page_count, warning: doc.warning })
+      setActiveTab('paste')
     } catch (e: unknown) {
-      if (e instanceof ApiError && e.code === 'consent_required') {
-        setPendingFile(file)
-        setConsentOpen(true)
-        void consent.refetch()
-      } else {
-        setUploadError(errorMessage(e))
-      }
+      setUploadError(errorMessage(e))
+    } finally {
+      setReading(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
     }
   }
 
-  function pickFile(file: File | undefined) {
-    if (!file) return
-    setUploadError(null)
-    const err = validateFile(file, documents.length, totalDocumentPages)
-    if (err) {
-      setUploadError(err)
-      return
-    }
-    if (consent.data && !consent.data.consented) {
-      setPendingFile(file)
-      setConsentOpen(true)
-      return
-    }
-    void performUpload(file)
+  function onConfirmed() {
+    setConfirmOpen(false)
+    onExtract()
   }
 
   function onConsented() {
-    if (pendingFile) {
-      const f = pendingFile
-      setPendingFile(null)
-      void performUpload(f)
-    } else {
-      void send()
-    }
+    void send()
   }
 
   async function handleDeleteConfirm() {
@@ -202,7 +219,7 @@ export function InputPage() {
 
         <div className="flex border-b border-rule" role="tablist" aria-label="Input methods">
           <button type="button" role="tab" aria-selected={activeTab === 'paste'} onClick={() => setActiveTab('paste')} className={tabClass('paste')}>
-            Paste requirements
+            Type, paste or capture live
           </button>
           <button type="button" role="tab" aria-selected={activeTab === 'upload'} onClick={() => setActiveTab('upload')} className={tabClass('upload')}>
             Upload SRS document (PDF / DOCX)
@@ -227,6 +244,14 @@ export function InputPage() {
                 {formatWarning.warning}
               </Notice>
             )}
+            {docNotice && (
+              <Notice tone="info" title={`Text from ${docNotice.filename} (${plural(docNotice.pages, 'page')}) is in the box below`}>
+                Check it with your client and fix anything that was read wrongly. It is sent to the AI extractor only
+                after you confirm it.
+                {docNotice.warning && <span className="mt-1 block text-amber">{docNotice.warning}</span>}
+              </Notice>
+            )}
+            <LiveCapture projectId={project.id} projectName={project.name} disabled={!canEdit} onText={onCapturedLines} onActiveChange={setCapturing} />
             {submit.isError && !(submit.error instanceof ApiError && submit.error.code === 'consent_required') && (
               <Notice tone="error" title="Couldn't submit the requirements">
                 {errorMessage(submit.error)}
@@ -249,9 +274,16 @@ export function InputPage() {
                 )}
               </div>
               <Textarea
+                ref={textareaRef}
                 id="requirements"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => {
+                  setText(e.target.value)
+                  if (!e.target.value.trim()) {
+                    setSources([])
+                    setDocNotice(null)
+                  }
+                }}
                 aria-invalid={overLimit || overProject}
                 aria-describedby="requirements-count"
                 placeholder={'FR1: The librarian shall be able to register a new member.\nUS-2: As a member, I want to search the catalogue so that I can find a book.'}
@@ -269,8 +301,9 @@ export function InputPage() {
                 )}
                 <Button
                   className={cn(!consent.data?.consented && 'ml-auto')}
-                  disabled={!canEdit || !text.trim() || overLimit || overProject || submit.isPending || consent.isPending}
-                  onClick={onExtract}
+                  disabled={!canEdit || !text.trim() || overLimit || overProject || submit.isPending || consent.isPending || capturing}
+                  title={capturing ? 'Stop the meeting capture first' : undefined}
+                  onClick={() => setConfirmOpen(true)}
                 >
                   {submit.isPending ? <Spinner className="text-on-ink" label="Submitting" /> : failed && text ? <RefreshCwIcon /> : null}
                   {failed && text ? 'Try again' : 'Extract requirements'}
@@ -302,7 +335,7 @@ export function InputPage() {
               onDrop={(e) => {
                 e.preventDefault()
                 setDragOver(false)
-                pickFile(e.dataTransfer.files?.[0])
+                void pickFile(e.dataTransfer.files?.[0])
               }}
               className={cn(
                 'flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center transition-colors',
@@ -313,6 +346,10 @@ export function InputPage() {
                 <UploadIcon className="size-6" />
               </div>
               <h3 className="mt-3 font-sans text-[15px] font-medium tracking-normal">Choose a file or drag and drop it here</h3>
+              <p className="mt-1 max-w-md text-[12.5px] text-ink-2">
+                Its text is put in the requirement box for you and your client to check. Nothing is sent to the AI
+                extractor until you confirm.
+              </p>
               <p className="mt-1 text-[12px] text-slate">
                 Supported file types: <strong>PDF (.pdf)</strong> and <strong>Word DOCX (.docx)</strong>
               </p>
@@ -324,40 +361,27 @@ export function InputPage() {
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(e) => pickFile(e.target.files?.[0])}
+                  onChange={(e) => void pickFile(e.target.files?.[0])}
                   className="hidden"
                   id="file-upload"
                 />
                 <Button
                   variant="secondary"
-                  disabled={!canEdit || uploadDoc.isPending || documents.length >= MAX_DOCUMENTS_PER_PROJECT || totalDocumentPages >= MAX_PROJECT_PAGES}
+                  disabled={!canEdit || reading || totalDocumentPages >= MAX_PROJECT_PAGES}
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  {uploadDoc.isPending && <Spinner label="Uploading" />}
-                  Select document
+                  {reading && <Spinner label="Reading document" />}
+                  {reading ? 'Reading document…' : 'Select document'}
                 </Button>
               </div>
-              {documents.length >= MAX_DOCUMENTS_PER_PROJECT && (
-                <p className="mt-2 text-[12px] text-danger">Project limit reached: {MAX_DOCUMENTS_PER_PROJECT} documents maximum.</p>
-              )}
               {totalDocumentPages >= MAX_PROJECT_PAGES && (
                 <p className="mt-2 text-[12px] text-danger">Project limit reached: {MAX_PROJECT_PAGES} total pages maximum.</p>
-              )}
-              {consent.data?.consented && (
-                <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-slate">
-                  <ShieldCheckIcon className="size-3.5" /> AI consent given
-                </p>
               )}
             </div>
 
             {uploadError && (
               <Notice tone="error" title="Upload rejected">
                 {uploadError}
-              </Notice>
-            )}
-            {uploadDoc.isError && !(uploadDoc.error instanceof ApiError && uploadDoc.error.code === 'consent_required') && (
-              <Notice tone="error" title="Document upload failed">
-                {errorMessage(uploadDoc.error)}
               </Notice>
             )}
             {liveJob && (running || (job && (job.status === 'queued' || job.status === 'running' || job.status === 'waiting'))) && (
@@ -439,6 +463,13 @@ export function InputPage() {
         </DialogContent>
       </Dialog>
 
+      <ConfirmRequirementsDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        text={text}
+        sources={sources}
+        onConfirm={onConfirmed}
+      />
       <ConsentDialog open={consentOpen} onOpenChange={setConsentOpen} onConsented={onConsented} renewal={renewal} />
     </div>
   )
@@ -462,29 +493,16 @@ function StatusBadge({ status }: { status: ProjectDocument['status'] }) {
   return <Badge tone="neutral">Uploaded</Badge>
 }
 
-function validateFile(
-  file: File,
-  currentDocCount: number,
-  currentTotalPages: number,
-): string | null {
+function validateFile(file: File): string | null {
   const name = file.name || ''
   const ext = name.slice(name.lastIndexOf('.')).toLowerCase()
   if (ext !== '.pdf' && ext !== '.docx') {
     return 'Unsupported file type. Supported file types are PDF (.pdf) and DOCX (.docx).'
   }
-
+  if (file.size === 0) return 'The file is empty.'
   if (file.size > MAX_FILE_BYTES) {
     return `File size is ${(file.size / (1024 * 1024)).toFixed(2)} MB (${file.size.toLocaleString()} bytes); the maximum allowed size is 10 MB (10 × 1,048,576 bytes).`
   }
-
-  if (currentDocCount >= MAX_DOCUMENTS_PER_PROJECT) {
-    return `This project has reached the maximum limit of ${MAX_DOCUMENTS_PER_PROJECT} documents. Delete an existing document before uploading a new one.`
-  }
-
-  if (currentTotalPages >= MAX_PROJECT_PAGES) {
-    return `This project has reached the maximum limit of ${MAX_PROJECT_PAGES} document pages. Delete existing documents before uploading more.`
-  }
-
   return null
 }
 

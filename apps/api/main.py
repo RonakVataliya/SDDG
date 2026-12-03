@@ -34,6 +34,8 @@ from routers.admin import router as admin_router  # noqa: E402
 from routers.members import router as members_router  # noqa: E402
 from routers.activity import router as activity_router  # noqa: E402
 from routers.comments import router as comments_router  # noqa: E402
+from routers.auth import router as auth_router  # noqa: E402
+from routers.capture import router as capture_router  # noqa: E402
 
 
 @asynccontextmanager
@@ -71,6 +73,8 @@ async def unhandled_error(request: Request, exc: Exception):
     return JSONResponse({"detail": "Internal Server Error"}, status_code=500, headers=cors)
 
 
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(capture_router, prefix="/api/v1")  # before integrated: /documents/extract-text vs /documents/{id}
 app.include_router(layout_router, prefix="/api/v1")
 app.include_router(validation_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
