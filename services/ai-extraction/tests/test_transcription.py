@@ -102,3 +102,13 @@ def test_drops_invented_segments(client, monkeypatch):
 def test_all_noise_gives_empty_text(client, monkeypatch):
     fake_post(monkeypatch, FakeResponse(200, {"text": "x", "segments": [seg(" You", no_speech=0.95, logprob=-1.5)]}))
     assert send(client).json() == {"text": ""}
+
+
+def test_bad_retry_after_and_expired_window(client, monkeypatch):
+    fake_post(monkeypatch, FakeResponse(429, headers={"retry-after": "soon"}))
+    r = send(client)
+    assert r.status_code == 429 and r.headers["Retry-After"] == "20"
+    monkeypatch.setattr(get_settings(), "TRANSCRIBE_RPM", 1)
+    transcription._window.append(transcription.time.monotonic() - 61)  # older than a minute: dropped, not counted
+    fake_post(monkeypatch, FakeResponse(200, {"text": "a"}))
+    assert send(client).status_code == 200 and len(transcription._window) == 1

@@ -110,3 +110,11 @@ describe('details', () => {
     ])
   })
 })
+
+describe('flag summaries with no flags', () => {
+  it('give a requirement no status', () => {
+    const empty: FlagSummary[] = [{ statement_id: 'st_1', statement_ref: 'R-001', total: 0, open: 0, types: [] }]
+    const results = buildResults({ statements, items: [], diagrams: [], flags: empty, exportedIds: [] })
+    expect(results.find((r) => r.id === 'R-001')?.statuses).toEqual([])
+  })
+})

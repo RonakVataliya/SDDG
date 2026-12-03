@@ -81,6 +81,14 @@ fake_client(R(500))
 assert c.post("/api/v1/projects/p1/transcribe", files=audio).status_code == 502
 fake_client(cap.httpx.ConnectError("down"))
 assert c.post("/api/v1/projects/p1/transcribe", files=audio).status_code == 503
+class NotJson(R):
+    def json(self): raise ValueError("not json")
+fake_client(NotJson(500))
+assert c.post("/api/v1/projects/p1/transcribe", files=audio).json()["detail"] == "Speech to text failed for this part of the meeting."
+size = cap.MAX_AUDIO_BYTES
+cap.MAX_AUDIO_BYTES = 4
+assert c.post("/api/v1/projects/p1/transcribe", files=audio).status_code == 413
+cap.MAX_AUDIO_BYTES = size
 consents.clear()
 r = c.post("/api/v1/projects/p1/transcribe", files=audio)
 assert r.status_code == 403 and r.json()["code"] == "consent_required"

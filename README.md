@@ -1,358 +1,496 @@
-# SDDG: Software Design Diagram Generator
+# SDDG — Software Design Diagram Generator
 
-SDDG turns software requirements into software design diagrams that stay traceable to those requirements. You paste requirements or upload an SRS document; SDDG splits it into numbered requirement statements, flags quality problems, and, once you confirm the requirements, generates UML and data-flow diagrams from them. Around that core it supports system design, test design and test runs, a user-story backlog, reporting, team collaboration with roles, and system administration.
+**From raw requirements to a reviewed analysis model, system design, test cases and a hand-over report, with AI doing the drafting and people making every decision.**
 
-**Live app:** https://sddg-eight.vercel.app/
+[![Tests](https://github.com/RonakVataliya/SDDG/actions/workflows/tests.yml/badge.svg)](https://github.com/RonakVataliya/SDDG/actions/workflows/tests.yml)
+[![GUI tests](https://github.com/RonakVataliya/SDDG/actions/workflows/e2e.yml/badge.svg)](https://github.com/RonakVataliya/SDDG/actions/workflows/e2e.yml)
 
-IT314 Software Engineering, Group 27.
+**Live app:** https://sddg-eight.vercel.app
 
-## Contents
+SDDG is a web application that takes the requirements of a software system in whatever form they arrive (typed notes, a pasted SRS, an uploaded PDF or DOCX, or a live client meeting on Google Meet) and walks a team through the software engineering life cycle:
+
+1. **Requirements**: the AI splits the text into numbered requirement statements and flags the ones that are ambiguous, incomplete or in conflict. The team reviews, fixes and confirms them.
+2. **Analysis**: from the confirmed requirements SDDG extracts the building blocks of the system (actors, entities, processes, data flows, interactions, relationships). It then draws the analysis model as standard UML and structured-analysis diagrams: Use Case, Sequence, State, Activity, Class, DFD and Component. It also writes the use case descriptions.
+3. **Design**: design goals, the subsystem decomposition and the object design, drawn as Package, Component and Deployment diagrams.
+4. **Test cases**: black-box test design per requirement (criteria, equivalence classes, boundary values, flows), draft test cases, manual test runs and coverage tracking.
+5. **Hand over**: a combined report, every diagram in one ZIP, and a coverage view of which requirements each diagram represents.
+
+The AI never has the last word. Nothing is drawn until the requirements are confirmed, each design section unlocks only after the previous one is confirmed, and every diagram can be revised in plain language, rearranged by hand, restyled, validated and versioned. Around this workflow SDDG adds what a real team needs: projects with clients, roles and invitations, comments and issue reports, an activity log, notifications, a user-story backlog, search, and an admin console.
+
+SDDG was built as the semester project of **Group 27** for **IT314 Software Engineering** at **Dhirubhai Ambani University (DAU), Gandhinagar**.
+
+---
+
+## Group members — IT314 Group 27
+
+| # | Name | Student ID | GitHub |
+|---|------|-----------|--------|
+| 1 | Lakshya Sutariya | 202401220 | [@LakshyaSutariya](https://github.com/LakshyaSutariya) |
+| 2 | Vataliya Ronak Jigneshkumar | 202401241 | [@RonakVataliya](https://github.com/RonakVataliya) |
+| 3 | Jainish TBD | 202401246 | [@jainish202401246](https://github.com/jainish202401246) |
+| 4 | Madhav TBD | 202401260 | TBD |
+| 5 | Naisargi Chaudhari | 202401411 | TBD |
+| 6 | Kavya Patel | 202401428 | [@kavya-patel1310](https://github.com/kavya-patel1310) |
+| 7 | Triambika TBD | 202401486 | [@Triambika202401486](https://github.com/Triambika202401486) |
+| 8 | Nitin Burra | 202401487 | [@nitinburra21](https://github.com/nitinburra21) |
+| 9 | Raj Sutariya | TBD | TBD |
+| 10 | Vyom Patel | TBD | [@Cipher626](https://github.com/Cipher626) |
+
+---
+
+## Table of contents
 
 - [Features](#features)
+- [Diagram types](#diagram-types)
+- [How a project flows](#how-a-project-flows)
 - [Architecture](#architecture)
-- [Technology stack](#technology-stack)
-- [Repository layout](#repository-layout)
-- [Running locally](#running-locally)
-- [Configuration reference](#configuration-reference)
-- [Running the tests](#running-the-tests)
+- [Tech stack](#tech-stack)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Database](#database)
+- [Testing](#testing)
+- [Continuous integration](#continuous-integration)
 - [Deployment](#deployment)
-- [Known limitations](#known-limitations)
-- [Team](#team)
+- [API overview](#api-overview)
+- [Meeting Capture browser extension](#meeting-capture-browser-extension)
+- [Security and privacy](#security-and-privacy)
+- [Project documents](#project-documents)
+- [Acknowledgements](#acknowledgements)
+
+---
 
 ## Features
 
-**Requirements input and review**
-- Paste or type text (up to 300,000 characters): free text, user stories ("As a ..., I want ..., so that ...") or numbered FR/NFR lists. The original labels and story parts are kept.
-- Upload PDF and DOCX documents (up to 10 MiB each, page limits per project), with a document list per project.
-- **Live meeting capture**: during a Google Meet with a client, share the Meet tab (with its audio) and your microphone; what the client and you say is typed into the input box as it is heard, optionally labelled "Client:" / "Me:". A microphone-only mode uses the browser's own speech recognition. Speech to text uses Groq Whisper (`/transcribe` on the AI service); audio and transcripts are not stored or logged.
-- **Chrome extension** (`extension/`, see its README): start the same meeting capture from the Google Meet tab's toolbar button; the text arrives in the open SDDG Requirements page.
-- **Documents go to the input box first**: an uploaded PDF or DOCX is read on the server (no AI, nothing stored) and its text is placed in the input box for review.
-- **Confirm before extraction**: nothing reaches the AI extractor until the user ticks "My client and I have checked this text" in a confirmation dialog that shows the full text and where it came from (meeting, document).
-- Consent step before any text is sent to the AI provider, with a privacy policy page.
-- Requirements are split into statements with stable references (R-001, R-002, ...). Add, edit and delete statements; concurrent edits are detected and nothing is overwritten.
-- Quality flags: **Ambiguous**, **Incomplete** and **Conflict** (names the other requirement), with an explanation and a suggested fix or a question to answer. Flags never block generation.
-- Confirm the requirements before generating.
+### 1. Requirements: capture, review and confirm
+- **Four ways in:** type, paste, upload a **PDF or DOCX** (the text is read on the server without any AI call and put in the input box), or **capture a live Google Meet** through the SDDG Meeting Capture Chrome extension (speech-to-text, one sentence per line, optional `Client:` / `Me:` labels).
+- **Nothing reaches the AI without confirmation.** Captured text is checked with the client first. An explicit AI-processing consent is asked before the first submission, and asked again whenever the AI section of the privacy policy changes. The server enforces the consent too.
+- **AI split into requirement statements** (R-001, R-002, …), each linked back to its source document.
+- **Requirement quality checker**: flags requirements that are **ambiguous**, **incomplete** or in **conflict** with another. Each flag can be answered (the AI rewrites the requirement with your clarification), its fix applied, resolved or reopened.
+- **Edit-conflict check**: if someone saved a requirement after you opened it, your save is refused and both versions are shown side by side.
+- **Building blocks**: review the extracted actors, entities, processes, data flows, interactions and relationships. Fixing one offers to redraw the affected diagrams.
 
-**Diagrams**
-- Diagram types: **Use Case, Class, Activity, Sequence, Data Flow (DFD), Component**, and a **Package** diagram drawn from the system-design step.
-- Only the building blocks the chosen diagrams need (actors, entities, processes, data flows, interactions, relationships) are extracted, to stay within free AI limits. The extracted items can be viewed and edited.
-- Viewer with zoom, a trace inspector (which requirements an element comes from) and assumptions (elements without a source requirement).
-- Rule-based validation warnings, with accept or fix.
-- Plain-language changes ("rename Librarian to Staff") create new versions; earlier versions are kept and can be opened.
-- Layout editor to move elements; style panel with presets, colours and fonts (text contrast is checked).
-- Diagrams are marked **out of date** when a requirement they use changes.
-- Export one version as **PNG, SVG, PDF** or **diagram source** (`.puml` / `.dot` / `.mmd`), or the whole project as a **ZIP**.
+### 2. Analysis: the analysis model
+- Diagrams are grouped as in the course's analysis model: **functional** (Use Case), **dynamic** (Sequence, State, Activity) and **object** (Class), plus extra diagrams (DFD, Component from requirements).
+- **Use case descriptions**: preconditions, basic, alternate and exception flows, and postconditions per use case, drafted by AI and editable by hand. Each flow becomes a draft test case.
+- **Revise in plain language**: a chat instruction (for example "add a Guest actor who can only browse") creates a new diagram version. Older versions are kept and can be compared.
+- **Move and arrange elements** on a custom canvas. Only positions are stored, so lines stay attached to the right elements.
+- **Styling** (colour scheme, layout direction, font size) is kept apart from the diagram's content, so restyling never creates a new version.
+- **Validation** against notation rules, the confirmed building blocks and the diagram's own structure. Each finding comes with a suggested fix that can be applied in one click.
+- **Traceability**: every element links to its source requirements. A drift warning appears when a hand-edited diagram no longer matches the requirements, and diagrams are marked out of date when their requirements change.
+- **Export** each version as **PNG**, **SVG**, **PDF** or **diagram source** (PlantUML `.puml` / Graphviz `.dot`).
 
-**Design, tests and project management**
-- System design: design goals and subsystem decomposition (drawn as a Package diagram).
-- Tests: acceptance criteria (Given/When/Then) per requirement, input conditions with boundary values and equivalence classes, test cases, test runs with pass/fail and notes, test coverage; export as CSV or Gherkin.
-- User-story backlog linked to requirements; requirements coverage page; combined project report (print or save as PDF).
-- Project search over requirements, extracted items and diagrams, with filters (flagged, unresolved, exported, diagram type).
+### 3. Design: system and object design
+- Three sections, each drafted by AI, edited and confirmed in order: **Design goals** → **Subsystem decomposition** → **Object design** (subsystems placed on nodes, links and reuse notes).
+- Confirming a section draws its diagrams: **Package**, **Component** (subsystems with provided and required interfaces) and **Deployment**. A later section is marked stale when an earlier one changes.
 
-**Accounts**
-- Sign-up with email verification, log in, and **forgot / reset password**: the API's `POST /auth/forgot-password` sends the Supabase reset email (same answer whether or not the account exists, rate-limited, link only back to `CORS_ORIGINS`); `POST /auth/reset-password` checks the password rules on the server, sets it, and signs the account out everywhere. Add `<your web origin>/reset-password` to Supabase > Authentication > URL Configuration > Redirect URLs.
+### 4. Test cases
+- **Test design per requirement**: acceptance criteria, input conditions with **equivalence classes** and **boundary values**, and flows. Changing a limit recomputes classes, boundaries and drafts in code, with no AI call.
+- A requirement that cannot be tested raises an **untestable** question for the team to answer.
+- **Draft test cases** to keep or discard, plus cases added by hand. A case is shown as **Out of date** when its requirement's text has changed since it was written.
+- **Manual test runs** with run modes **All**, **Failed** (failed or blocked last time), **Regression** (requirements changed since their cases were made), **Minimal** (one case per kind per requirement) or **Pick**. Each case is marked **Pass / Fail / Blocked / Skipped**, and finished runs are kept for comparison.
+- **Coverage tab** and **CSV export** of the test cases.
 
-**Collaboration and administration**
-- Project roles: **Owner**, **Editor**, **Viewer**, enforced on the server (non-members get "not found").
-- Invitations by email address, in-app notifications, comments with @mentions, project activity log (Owners), client details.
-- **Administrator** console: users (deactivate and reactivate), usage (active users, projects, storage, generation times against targets, slow runs), errors, feedback, and settings.
-- Light, dark and system themes with a choice of accent colour.
+### 5. Hand over
+- A **combined SRS-style report** (HTML, printable to PDF): contents, numbered chapters and figures, requirements, the analysis model, system and object design, test results and a glossary. Also a **ZIP of every diagram**.
+- **Requirement coverage**: which requirements the latest version of each diagram represents, and which are not represented yet.
 
-**Under the hood**
-- Requirement text and everything derived from it is encrypted at rest (Fernet) with a key that only the API holds.
-- Logs contain metadata only, never requirement text or model output.
-- An LLM gateway in the AI service limits requests and tokens per provider, queues calls beyond capacity, and falls back from Groq to Gemini.
-- Long work runs as background jobs with clear states (queued, running, waiting for AI capacity, failed with a reason); the web app shows a banner while the free backend wakes up.
+### Collaboration
+- **Roles** per project: **Owner**, **Editor** and **Viewer**, enforced on the server (a Viewer's change buttons are disabled and the API answers 403). A project always keeps at least one Owner.
+- **Invitations** by email, accepted from the link or the notifications bell, and revocable while pending. **Members** page to change roles, remove people or leave.
+- **Comments** on a requirement, a diagram version or the project, with **@mentions**, resolve and reopen, and **"Send as an issue report"** to the administrators.
+- **Activity log** for Owners and administrators, and an in-app **notifications** bell (a generation finished or failed, an invitation to a project, an @mention).
+
+### Project management
+- **Projects grouped by client** (client name and contact), rename, archive and delete.
+- **Backlog** of user stories ("As a … I want to … so I can …") linked to the requirements they come from, with an assignee from the project's members and stable S-numbers.
+- **Search** across requirements, building blocks and diagrams (including element labels), with direct ID search (for example `R-001`) and filters: **Flagged**, **Unresolved**, **Exported** and diagram type.
+
+### Admin console (System Administrators)
+- **Users**: search, deactivate (blocks sign-in at once, keeps their projects) and reactivate.
+- **Usage**: active users, projects, storage against the limit, and generation time (median and p95) against targets.
+- **Errors**: recorded API, job and AI errors and rate limits. Only kinds and IDs are recorded, never requirement text.
+- **Feedback**: issue reports from every project. **Settings**: read-only server configuration, never a secret.
+
+### Accounts and experience
+- Sign up with email verification, sign in, forgot and reset password (rate limited, with no account enumeration). Authentication is handled by **Supabase Auth**.
+- Light and dark themes with an accent colour, keyboard-accessible UI checked with **axe** in the GUI tests, and a "server is waking up" banner for free-tier cold starts.
+- AI jobs queue politely: when the providers' rate limits are reached, a job waits ("Waiting for AI capacity, about N s") instead of failing, until a deadline.
+
+---
+
+## Diagram types
+
+| Stage | Diagram | Shows | Drawn from |
+|-------|---------|-------|------------|
+| Analysis: functional | **Use Case** | Actors and what they can do in the system | Actors, processes, interactions |
+| Analysis: dynamic | **Sequence** | Who talks to whom, in order | Actors, entities, processes, interactions |
+| Analysis: dynamic | **State** | States of the main object and the events that change them | Processes |
+| Analysis: dynamic | **Activity** | Process flow with decisions | Processes |
+| Analysis: object | **Class** | Entities, their attributes and relationships | Entities, relationships |
+| Analysis: extra | **Data Flow (DFD)** | Processes, data flows, data stores and external entities | Actors, processes, data flows |
+| Analysis: extra | **Component (from requirements)** | System parts and their interfaces | Processes, entities, relationships |
+| Design | **Package** | Subsystems by layer | Confirmed subsystem decomposition |
+| Design | **Component** | Subsystems with the interfaces they provide and require | Confirmed object design |
+| Design | **Deployment** | Nodes and the subsystems that run on them | Confirmed object design |
+
+Diagrams are produced as a validated JSON specification, converted to PlantUML or Graphviz source, and rendered to SVG/PNG/PDF by **Kroki**.
+
+---
+
+## How a project flows
+
+```mermaid
+flowchart LR
+    A[Requirement text<br/>type · paste · PDF/DOCX · live meeting] --> B[AI split into<br/>requirement statements]
+    B --> C[Quality check<br/>ambiguous · incomplete · conflict]
+    C --> D{Team reviews<br/>and confirms}
+    D --> E[AI extracts<br/>building blocks]
+    E --> F[Analysis diagrams<br/>+ use case descriptions]
+    D --> G[Design<br/>goals → decomposition → object design]
+    G --> H[Package · Component · Deployment]
+    D --> I[Test design · cases · runs]
+    F --> J[Hand over<br/>report · ZIP · coverage]
+    H --> J
+    I --> J
+```
+
+In the app these are the five numbered steps in the project sidebar: **1 Requirements → 2 Analysis → 3 Design → 4 Test cases → 5 Hand over**. A step stays locked until what it depends on is confirmed.
+
+---
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    U[Browser] --> W[Web app<br/>React, Vercel]
-    W -->|REST /api/v1| A[Backend API<br/>FastAPI, Render]
-    W -->|sign-up / log-in| SA[Supabase Auth]
-    A --> DB[(Supabase PostgreSQL<br/>+ Storage)]
-    A -->|internal key| AI[AI service<br/>FastAPI + LangGraph, Render]
-    AI --> L[Groq GPT-OSS-120B<br/>Gemini fallback]
-    AI --> K[Kroki<br/>PlantUML / Graphviz]
-    A -->|exports| K
+    U[Browser<br/>React SPA] -- HTTPS + Supabase JWT --> API[Backend API<br/>FastAPI]
+    EXT[Chrome extension<br/>Meeting Capture] -. audio chunks via SDDG tab .-> U
+    U -- sign-in --> SA[(Supabase Auth)]
+    API -- SQL, encrypted content --> DB[(Supabase PostgreSQL<br/>+ Storage)]
+    API -- X-Internal-Key<br/>X-LLM-Provider --> AI[AI Extraction Service<br/>FastAPI + LangGraph]
+    API -- render source --> K[Kroki<br/>PlantUML / Graphviz]
+    AI -- LLM calls --> G[Groq<br/>gpt-oss-120b]
+    AI -- fallback --> GM[Google Gemini]
+    AI -- speech-to-text --> W[Groq Whisper]
+    AI --> K
 ```
 
-| Part | Folder | Responsibility |
-|---|---|---|
-| Web app | `apps/web` | All user interaction. Talks only to the backend API (and to Supabase Auth for accounts). Has a mock mode (MSW) that runs without any backend. |
-| Backend API | `apps/api` | Session check, roles, all persistent data, background jobs, encryption, rule-based checks (validation, coverage, traceability), exports. |
-| AI service | `services/ai-extraction` | Every LLM call: splitting, quality checks, extraction, diagram specifications, revisions, design and test drafts; diagram source generation; the LLM gateway. Accepts calls only with the internal API key. |
-| Kroki | `infra/kroki-compose.yml` | Renders diagram source to SVG, PNG and PDF. |
-| Supabase | — | PostgreSQL database, file storage for uploaded documents, and authentication (email verification, sessions). |
+The system has three services and one extension:
 
-## Technology stack
+| Part | Folder | Role |
+|------|--------|------|
+| **Web app** | `apps/web` | React 19 + TypeScript single-page app. Talks only to the backend API through a typed client generated from the OpenAPI contract. Has a full **mock mode** (MSW) that runs without any backend. |
+| **Backend API** | `apps/api` | FastAPI service with business logic, roles and permissions, jobs, encryption, the database, exports and reports. The only service the browser calls. |
+| **AI Extraction Service** | `services/ai-extraction` | Internal FastAPI service, protected by a shared `INTERNAL_API_KEY`. Hosts the LangGraph extraction pipeline, the diagram generators, quality checks, design drafts, test generation and speech-to-text. |
+| **Kroki** | `infra/kroki-compose.yml` | Renders PlantUML and Graphviz source to images. A hosted instance is used by default. |
+| **Meeting Capture** | `extension` | Chrome/Edge MV3 extension that captures a Google Meet tab and the microphone for live requirement capture. |
 
-| Area | Technologies |
-|---|---|
-| Web app | React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS, MSW (mock API) |
-| Backend API | Python 3.12, FastAPI, psycopg 3, PostgreSQL 16, cryptography (Fernet), pypdf, python-docx |
-| AI service | Python 3.12, FastAPI, LangGraph, LangChain, Pydantic; Groq (GPT-OSS-120B) and Google Gemini |
-| Diagrams | PlantUML and Graphviz source, rendered by Kroki |
-| Auth, data | Supabase Auth, Supabase PostgreSQL and Storage |
-| Testing | Vitest, Testing Library, Playwright, axe-core, pytest, coverage.py, Locust |
-| Hosting, CI | Vercel (web), Render (API, AI service, Kroki), GitHub Actions |
+### The AI pipeline
+- **Extraction** is a **LangGraph** graph built from only the nodes a diagram needs: `split → actors, entities, processes` (in parallel) `→ dataflows, interactions → relationships → merge`. A Use Case run does not pay for data flows or relationships.
+- Every model output is a **Pydantic schema** (structured output), validated and repaired before it is used.
+- The **LLM gateway** (`app/llm`) treats providers as data. It enforces per-provider rate limits (requests and tokens per minute and per day, concurrency, per-request size) before a call is made, so calls are throttled instead of hitting 429s. It fails over to the next provider when one is down or too slow, and returns per-call metadata (never content) in an `X-LLM-Usage` header that the backend stores in `llm_calls`.
+- **Providers**: **Groq `openai/gpt-oss-120b`** first, with **Google Gemini** as fallback. Up to five Groq keys can share the load. The backend pins one provider per job so a job never mixes models. Only free-tier provider plans are used.
+- **Evaluations** (`services/ai-extraction/evals`) score extraction against a golden set of labelled documents, including prompt-injection cases.
 
-## Repository layout
+---
 
-```text
+## Tech stack
+
+| Layer | Technologies |
+|-------|--------------|
+| Frontend | React 19, TypeScript 5.9, Vite 8, React Router 8, TanStack Query 5, Tailwind CSS 4, Radix UI, lucide-react, openapi-fetch / openapi-typescript, react-zoom-pan-pinch, Supabase JS |
+| Backend API | Python 3.12, FastAPI, Uvicorn, psycopg 3 (connection pool), httpx, cryptography (Fernet), pypdf, python-docx |
+| AI service | FastAPI, LangChain, LangGraph, langchain-groq, langchain-google-genai, Pydantic v2, pydantic-settings, tenacity |
+| AI models | Groq `openai/gpt-oss-120b`, Google Gemini (fallback), Groq `whisper-large-v3-turbo` (speech-to-text) |
+| Rendering | Kroki (PlantUML, Graphviz) |
+| Data and auth | Supabase PostgreSQL, Supabase Storage, Supabase Auth |
+| Testing | Vitest, Testing Library, MSW, Playwright (+ axe-core), Stryker (mutation), pytest, Locust |
+| Hosting | Vercel (web), Render (API, AI service via Docker, Kroki), Supabase |
+| CI | GitHub Actions |
+
+---
+
+## Repository structure
+
+```
 SDDG/
 ├── apps/
-│   ├── web/                    # React + TypeScript web app
-│   │   ├── src/features/       # one folder per feature (input, review, generate, viewer, tests, admin, ...)
-│   │   ├── src/mocks/          # MSW mock API for demo and tests
+│   ├── web/                    # React + TypeScript frontend
+│   │   ├── src/
+│   │   │   ├── api/            # OpenAPI contract, generated types, typed client, React Query hooks
+│   │   │   ├── features/       # one folder per feature: input, review, generate, viewer, design, tests,
+│   │   │   │                   # reporting, search, backlog, members, invitations, comments, admin, auth, …
+│   │   │   ├── routes/         # router, layouts, auth guard
+│   │   │   ├── components/     # shared UI components
+│   │   │   ├── mocks/          # MSW mock API and in-browser database (mock mode, tests)
+│   │   │   └── lib/            # helpers (theme, env, SVG sanitising, toasts, …)
 │   │   └── e2e/                # Playwright GUI tests
 │   └── api/                    # FastAPI backend
-│       ├── routers/            # one router per feature
-│       ├── core/               # database access, crypto, AI client, rule-based logic
-│       ├── schema.sql          # database schema
-│       ├── migrations/         # numbered SQL migrations, applied after schema.sql
-│       └── tests_*.py          # API tests (each runs as a script)
+│       ├── main.py             # app, CORS, error recording, router registration
+│       ├── routers/            # HTTP routes by feature (23 routers, ~106 endpoints)
+│       ├── core/               # business logic, DB access, AI client, encryption, reports, styling, …
+│       ├── schemas/            # request/response models
+│       ├── schema.sql          # base database schema
+│       ├── migrations/         # numbered SQL migrations
+│       └── tests_*.py          # API integration tests (run against PostgreSQL)
 ├── services/
-│   └── ai-extraction/          # AI service
-│       ├── app/                # graph (extraction pipeline), llm (gateway), one package per diagram type,
-│       │                       # design, testgen, services, routers
-│       ├── evals/              # evaluation harness with a hand-labelled golden set
-│       └── tests/              # pytest tests
+│   └── ai-extraction/          # FastAPI AI service
+│       ├── app/
+│       │   ├── graph/          # LangGraph extraction pipeline
+│       │   ├── llm/            # provider specs, rate limiter, gateway
+│       │   ├── usecase/ class_diagram/ sequence/ activity/ state/ dfd/ component/   # one generator per diagram type
+│       │   ├── design/         # design goals, decomposition, object design
+│       │   ├── testgen/        # test design and black-box derivation
+│       │   ├── rendering/      # spec → PlantUML / Graphviz, Kroki engines
+│       │   └── routers/        # HTTP routes
+│       ├── evals/              # golden-set evaluation of extraction quality
+│       ├── tests/              # pytest suite
+│       └── Dockerfile
+├── extension/                  # SDDG Meeting Capture (Chrome / Edge, Manifest V3)
+├── infra/kroki-compose.yml     # local Kroki (core + mermaid) with Docker Compose
 ├── tests/
-│   ├── system/                 # black-box system tests over HTTP
+│   ├── system/                 # black-box API system tests
 │   └── nonfunctional/          # load test (Locust) and AI queueing test
-├── extension/                  # SDDG Meeting Capture Chrome extension (load unpacked)
-├── infra/kroki-compose.yml     # local Kroki (PlantUML, Graphviz, Mermaid)
-├── docs/                       # early requirements, design and research documents
-└── .github/workflows/          # CI: tests, GUI tests, nightly AI eval
+├── docs/                       # requirements, backlog, technology stack, elicitation, concept poster
+├── start-local.cmd / .ps1      # one-click local launcher for Windows
+├── start-local-db.py           # database check / setup / migrate helper used by the launcher
+└── .github/workflows/          # Tests, GUI tests, Eval
 ```
 
-## Running locally
+---
+
+## Getting started
 
 ### Prerequisites
+- **Node.js 22** and npm
+- **Python 3.12**
+- A **PostgreSQL 16** database: a Supabase project (recommended, use a **test** project, never the live one) or a local PostgreSQL
+- At least one LLM key: **Groq** ([console.groq.com](https://console.groq.com)) and/or **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)). Both have free tiers.
+- Kroki: the hosted instance `https://sddg-kroki.onrender.com` works out of the box, or run it locally with Docker
 
-- Node.js 22 and npm
-- Python 3.12
-- PostgreSQL 16 (local, or a Supabase project) and `psql`
-- Docker with Compose, for Kroki
-- A Groq API key and/or a Google Gemini API key (only for real AI calls)
-
-Commands are for a Bash shell; on Windows use WSL or adapt them.
-
-### Quick start: web app only (mock mode)
-
-The web app can run on its own with an in-browser mock API and mock log-in. Nothing is sent to a server and no AI is called.
+### Option A: frontend only, in mock mode (no backend needed)
+The web app ships with a complete mock API (MSW) and mock sign-in, which is enough to click through every screen.
 
 ```bash
 cd apps/web
-npm ci
-cp .env.example .env.local
-# in .env.local set: VITE_USE_MOCKS=true
-npm run dev                  # http://localhost:5173
+npm install
+cp .env.example .env.local      # leave the Supabase values empty
+# set VITE_USE_MOCKS=true in .env.local
+npm run dev                     # http://localhost:5173, sign in with any email
 ```
 
-Set `VITE_MOCK_COLD_START=true` to see the "server is waking up" banner.
+### Option B: the full stack on Windows (one click)
+```bat
+start-local.cmd
+```
+- **First run:** creates `apps\api\.env`, `services\ai-extraction\.env` and `apps\web\.env.local` with fresh secrets (a shared `INTERNAL_API_KEY` and a Fernet `DATA_ENCRYPTION_KEY`), opens them in Notepad and stops. Fill in `DATABASE_URL` and an LLM key.
+- **Next runs:** checks the settings, installs dependencies when they change, checks the database (and can set up an empty one or apply missing migrations), wakes the hosted Kroki, and starts the AI service (port **8001**), the API (port **8000**) and the web app (port **5173**) in three windows.
+- `start-local.cmd -Reinstall` forces a fresh dependency install. Close the three windows to stop.
 
-### Full stack
+With `DEV_AUTH_BYPASS=true` in the API and empty Supabase values in the web app, you can sign in with any email (mock login).
 
-Start each service in its own terminal.
+### Option C: the full stack by hand (any OS)
 
-**1. Database.** Create a database and apply the schema, then every migration in number order:
+**1. Database.** Load the schema, then every migration in number order. On plain PostgreSQL, add stand-ins for the Supabase `auth` and `storage` schemas first (`python start-local-db.py setup` does all of this).
 
 ```bash
-psql "$DATABASE_URL" -f apps/api/schema.sql
-for f in apps/api/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+python start-local-db.py setup      # or: check | migrate
 ```
 
-On plain PostgreSQL (not Supabase), first create the stand-ins for Supabase's `auth` and `storage` schemas that some migrations expect; the exact SQL is in the "Database" step of `.github/workflows/tests.yml`.
-
-**2. Kroki.**
-
-```bash
-docker compose -f infra/kroki-compose.yml up -d      # http://localhost:8080
-```
-
-**3. AI service.**
-
+**2. AI service** (port 8001)
 ```bash
 cd services/ai-extraction
-cp .env.example .env         # set INTERNAL_API_KEY and GROQ_API_KEY and/or GOOGLE_API_KEY
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8001
-# health: http://localhost:8001/api/v1/health   docs: http://localhost:8001/docs
+cp .env.example .env    # set INTERNAL_API_KEY, GROQ_API_KEY and/or GOOGLE_API_KEY, KROKI_BASE_URL
+uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-**4. Backend API.**
-
+**3. Backend API** (port 8000)
 ```bash
 cd apps/api
-cp .env.example .env         # set DATABASE_URL, DATA_ENCRYPTION_KEY, INTERNAL_API_KEY (same as the AI service)
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # a new DATA_ENCRYPTION_KEY
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
-# health: http://localhost:8000/health   docs: http://localhost:8000/docs
+cp .env.example .env    # set DATABASE_URL, DATA_ENCRYPTION_KEY, the same INTERNAL_API_KEY,
+                        # AI_SERVICE_URL=http://127.0.0.1:8001/api/v1, KROKI_URL, and auth (see below)
+uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-For local work without Supabase Auth, set `DEV_AUTH_BYPASS=true` and leave `SUPABASE_URL` empty; the API refuses to start if both are set. Never enable the bypass in a deployment.
-
-**5. Web app.**
-
+**4. Web app** (port 5173)
 ```bash
 cd apps/web
-cp .env.example .env.local   # VITE_USE_MOCKS=false, VITE_API_URL=http://localhost:8000/api/v1
-npm ci
-npm run dev                  # http://localhost:5173
+npm install
+cp .env.example .env.local    # VITE_API_URL=http://localhost:8000/api/v1, VITE_USE_MOCKS=false
+npm run dev
 ```
 
-With `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` empty, the web app uses mock log-in, which works with `DEV_AUTH_BYPASS=true` on the API. For real accounts, fill in both Supabase values here and `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` in the API, and set the bypass to `false`.
+**5. Kroki (optional, local)**
+```bash
+docker compose -f infra/kroki-compose.yml up -d    # serves on http://localhost:8080
+```
 
-To make a user an Administrator, set `users.is_admin = true` for that user in the database.
+Generate the two secrets with:
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # DATA_ENCRYPTION_KEY
+python -c "import secrets; print(secrets.token_urlsafe(32))"                               # INTERNAL_API_KEY
+```
 
-## Configuration reference
+---
 
-Every variable is listed with a comment in the `.env.example` file of each part. The main ones:
+## Configuration
 
-**Backend API (`apps/api/.env`)**
+Each part has a `.env.example` with every setting documented. The most important ones:
 
+### Backend API — `apps/api/.env`
 | Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string (required) |
-| `DATA_ENCRYPTION_KEY` | Fernet key that encrypts stored content (required; keep a backup: without it stored content cannot be read) |
-| `INTERNAL_API_KEY` | Shared secret sent to the AI service (same value there) |
-| `AI_SERVICE_URL`, `KROKI_URL` | Where the AI service (`.../api/v1`) and Kroki are |
-| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Real authentication |
-| `DEV_AUTH_BYPASS` | Accept mock tokens (local development only) |
-| `CORS_ORIGINS` | Allowed web app origins, comma-separated |
-| `AI_POLICY_VERSION` | Version of the AI-processing consent policy |
-| `LLM_JOB_DEADLINE_SECONDS` | Longest a job waits in total for AI capacity (default 600) |
-| `LLM_FAILOVER_WAIT_SECONDS` | Choose the next provider at job start if the preferred one would wait longer than this |
-| `SESSION_TIMEOUT_HOURS`, `FAILED_LOGINS_BEFORE_LOCK`, `LOGIN_LOCK_MINUTES` | Shown on the admin Settings page only (Supabase enforces them) |
+|----------|---------|
+| `DATABASE_URL` | PostgreSQL connection string (Supabase session pooler or local) |
+| `DATA_ENCRYPTION_KEY` | Fernet key that encrypts requirement text, extracted items, diagrams and comments at rest. **Losing it makes stored content unreadable.** |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Real Supabase authentication |
+| `DEV_AUTH_BYPASS` | `true` = mock sign-in for local development only. The API refuses to start if it is `true` while `SUPABASE_URL` is set. |
+| `AI_SERVICE_URL`, `INTERNAL_API_KEY` | Where the AI service is, and the shared secret it requires |
+| `AI_POLICY_VERSION` | Version of the AI-processing policy. Changing it asks every user for consent again. |
+| `KROKI_URL` | Kroki base URL |
+| `CORS_ORIGINS` | Allowed web origins (comma separated) |
+| `LLM_JOB_DEADLINE_SECONDS`, `LLM_FAILOVER_WAIT_SECONDS` | How long a job may wait for AI capacity, and when to prefer the next provider |
 
-**AI service (`services/ai-extraction/.env`)**
-
+### AI service — `services/ai-extraction/.env`
 | Variable | Purpose |
-|---|---|
-| `INTERNAL_API_KEY` | Required; without it every endpoint except `/health` answers 503 |
-| `LLM_PROVIDER`, `LLM_PROVIDERS` | Preferred provider, and the provider order (`groq,gemini`); one name means no fallback |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Groq key and model (`openai/gpt-oss-120b`) |
-| `GOOGLE_API_KEY`, `GEMINI_MODEL` | Gemini key and model |
-| `GROQ_RPM`, `GROQ_TPM`, `GROQ_RPD`, `GROQ_TPD`, `GROQ_MAX_CONCURRENCY`, `GROQ_MAX_REQUEST_TOKENS` (and the same for `GEMINI_`) | Working limits for the LLM gateway (about 80% of the provider's limits) |
-| `LLM_MAX_WAIT_SECONDS`, `LLM_FAILOVER_WAIT_SECONDS` | Longest wait for capacity per call; fallback threshold |
-| `KROKI_BASE_URL`, `KROKI_ENGINE` | Kroki address and default engine |
-| `MAX_RETRIES`, `REQUEST_TIMEOUT_SECONDS`, `LOG_LEVEL` | Retries, timeouts, log level |
+|----------|---------|
+| `INTERNAL_API_KEY` | Required. Without it, every endpoint except `/health` answers 503. |
+| `GROQ_API_KEY` (+ optional `GROQ_API_KEY_2` … `_5`) | Groq keys. Extra keys from separate accounts take turns. |
+| `GOOGLE_API_KEY` | Gemini key |
+| `LLM_PROVIDER`, `LLM_PROVIDERS` | Preferred provider and the fallback order (for example `groq,gemini`) |
+| `GROQ_MODEL`, `GEMINI_MODEL` | Model names |
+| `GROQ_RPM/TPM/RPD/TPD`, `GEMINI_*` | Working rate limits, about 80 % of the provider's documented free-tier limits |
+| `KROKI_BASE_URL`, `KROKI_ENGINE` | Rendering |
+| `GROQ_TRANSCRIBE_MODEL`, `TRANSCRIBE_RPM` | Speech-to-text for live meeting capture |
 
-**Web app (`apps/web/.env.local`)**
-
+### Web app — `apps/web/.env.local`
 | Variable | Purpose |
-|---|---|
-| `VITE_API_URL` | Backend API base URL, including `/api/v1` |
-| `VITE_USE_MOCKS` | `true` = in-browser mock API, no backend needed |
-| `VITE_MOCK_COLD_START` | In mock mode, answer the first requests with 503 to show the waking banner |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Supabase Auth; leave empty for mock log-in |
+|----------|---------|
+| `VITE_API_URL` | Backend API base URL |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Supabase project. Leave empty for mock login. |
+| `VITE_USE_MOCKS` | `true` = serve the API from MSW in the browser |
+| `VITE_MOCK_COLD_START` | `true` = demo the "server is starting" banner in mock mode |
 
-## Running the tests
+---
 
-Statement and branch coverage are measured for all three parts.
+## Database
 
-**Web app** (`apps/web`)
+- **PostgreSQL** (Supabase in production). The base schema is `apps/api/schema.sql`, followed by numbered migrations in `apps/api/migrations/`, applied in order.
+- Main tables: `users`, `projects`, `project_members`, `invitations`, `consents`, `documents`, `statements`, `flags`, `items`, `diagrams`, `jobs`, `design_sections`, `use_case_flows`, `stories`, `test_criteria`, `test_conditions`, `test_designs`, `test_flows`, `test_cases`, `test_runs`, `test_results`, `comments`, `notifications`, `activity_log`, `errors`, `llm_calls`.
+- Uploaded files are kept in **Supabase Storage**. User content is **encrypted before it is written** to the database.
+- `start-local-db.py check | setup | migrate` reports the database state (`empty`, `needs-migrations`, `ready`, `unreachable`), prepares an empty database, or applies missing migrations. Use it only on a test database.
 
-```bash
-npm run typecheck
-npm test                     # unit and component tests (Vitest + Testing Library + MSW)
-npm run coverage             # same, with coverage in coverage/
-npm run build                # production build
-```
+---
 
-**GUI tests** (`apps/web`, Playwright). The app is started automatically in mock mode at 1280 × 800.
+## Testing
 
-```bash
-npx playwright install chromium firefox
-npx playwright test --project=chromium-ci --project=firefox    # as in CI
-npm run e2e:chrome                                              # with an installed Google Chrome
-```
+The project is tested at every level, and none of the automated suites call a real AI provider, Kroki or Supabase: they use fakes and a mock API.
 
-The HTML report, with the axe accessibility results, is written to `reports/playwright/`.
+| Suite | Where | Tools | Run with |
+|-------|-------|-------|----------|
+| Web unit and component tests (87 files, 760+ tests) | `apps/web/src/**/*.test.ts(x)` | Vitest, Testing Library, MSW | `cd apps/web && npm test` (coverage: `npm run coverage`) |
+| Web type check and build | `apps/web` | TypeScript, Vite | `npm run typecheck`, `npm run build` |
+| GUI / end-to-end tests | `apps/web/e2e` | Playwright on Chromium and Firefox, axe-core for accessibility | `npm run e2e` |
+| Mutation testing | `apps/web` | Stryker | `npm run mutation` |
+| AI service tests (420+ tests) | `services/ai-extraction/tests` | pytest | `cd services/ai-extraction && python -m pytest -q` |
+| API integration tests (40+ files) | `apps/api/tests_*.py` | Python, real PostgreSQL | `cd apps/api && for t in tests_*.py; do python "$t"; done` |
+| System (black-box) tests | `tests/system` | pytest + HTTP against a running API | see `tests/nonfunctional/load/README.md` |
+| Load test | `tests/nonfunctional/load` | Locust | `locust -f tests/nonfunctional/load/locustfile.py` |
+| AI queueing test | `tests/nonfunctional/ai_queue` | pytest | `python -m pytest tests/nonfunctional/ai_queue` |
+| Extraction quality eval | `services/ai-extraction/evals` | real LLM, golden set | `python -m evals.run --provider groq --docs all --repeat 3` |
 
-**Backend API** (`apps/api`). Needs a PostgreSQL database prepared as in [Full stack](#full-stack); AI and Kroki calls are faked.
+The API tests need a database prepared as described in [Database](#database), plus `DATA_ENCRYPTION_KEY`, `INTERNAL_API_KEY=ci` and `DEV_AUTH_BYPASS=true`.
 
-```bash
-pip install -r requirements.txt -r ../../services/ai-extraction/requirements.txt reportlab pytest
-export DATABASE_URL=postgresql://postgres@localhost:5432/postgres
-export DATA_ENCRYPTION_KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
-export INTERNAL_API_KEY=ci DEV_AUTH_BYPASS=true
-for t in tests_*.py; do python "$t" || break; done
-```
+---
 
-**AI service** (`services/ai-extraction`). No LLM is called. Tests that need a real renderer are skipped unless Kroki runs at `http://localhost:8080`.
+## Continuous integration
 
-```bash
-python -m pytest -q
-```
+GitHub Actions (`.github/workflows`):
 
-**System tests** (black box, over HTTP). Start the API locally with `DEV_AUTH_BYPASS=true`, then from the repository root:
+| Workflow | Trigger | What it does |
+|----------|---------|--------------|
+| **Tests** (`tests.yml`) | every push to `main` and every pull request | **web**: install, type check, unit tests, build · **ai-service**: pytest · **api**: starts a PostgreSQL 16 service, loads the schema and all migrations, runs every `tests_*.py` |
+| **GUI tests** (`e2e.yml`) | every push to `main` and every pull request | Builds the web app in mock mode and runs Playwright on Chromium and Firefox; uploads the HTML report |
+| **Eval** (`eval.yml`) | manual or nightly (02:47 IST) | Runs the real-LLM extraction evaluation with repository secrets and uploads `eval-report.json`. It is not part of CI because it costs provider quota. |
 
-```bash
-SDDG_API=http://127.0.0.1:8000 python -m pytest -v tests/system
-```
+Vercel also builds a preview deployment for every pull request.
 
-**Non-functional tests**
-
-```bash
-# AI request queueing under concurrency (from services/ai-extraction)
-python -m pytest -q ../../tests/nonfunctional/ai_queue
-
-# Load test against a local API started with DEV_AUTH_BYPASS=true (from tests/nonfunctional/load)
-locust -f locustfile.py --host http://127.0.0.1:8000 --headless -u 50 -r 10 -t 2m --csv results/u50
-```
-
-**AI evaluation** (real LLM calls; uses provider quota) from `services/ai-extraction`:
-
-```bash
-python -m evals.run --provider groq --docs all --repeat 3
-```
-
-CI (`.github/workflows/`): `tests.yml` runs the web type check, unit tests and build, the AI service tests and the API tests (with a PostgreSQL 16 service) on every push to `main` and every pull request; `e2e.yml` runs the GUI tests in Chromium and Firefox; `eval.yml` runs the AI evaluation manually or nightly.
+---
 
 ## Deployment
 
-| Part | Host | Notes |
-|---|---|---|
-| Web app | Vercel | Builds `apps/web` (`npm run build`); `vercel.json` sends every path to `index.html`. Set `VITE_API_URL`, `VITE_USE_MOCKS=false` and the Supabase values. |
-| Backend API | Render (free) | `uvicorn main:app` from `apps/api`. Set the variables above; keep `DEV_AUTH_BYPASS=false`. Health check: `/health`. |
-| AI service | Render (free) | `services/ai-extraction/Dockerfile`. Set `INTERNAL_API_KEY` and the provider keys. |
-| Kroki | Render (free) | `yuzutech/kroki` image. |
-| Database, storage, auth | Supabase | Apply `schema.sql` and new migrations before deploying an API version that needs them. |
+| Component | Host | Notes |
+|-----------|------|-------|
+| Web app | **Vercel** | `apps/web`, SPA rewrites in `vercel.json`. Production: https://sddg-eight.vercel.app |
+| Backend API | **Render** | `uvicorn main:app` from `apps/api` |
+| AI Extraction Service | **Render** (Docker) | Built from `services/ai-extraction/Dockerfile` (Python 3.12-slim) |
+| Kroki | **Render** | https://sddg-kroki.onrender.com |
+| Database, file storage, auth | **Supabase** | PostgreSQL, Storage, Auth |
 
-Vercel and Render deploy automatically from `main`.
+The services run on free tiers, so the first request after a period of inactivity can take up to a minute while a service wakes up. The web app shows a "server is waking up" banner and retries automatically.
 
-- Free Render instances sleep after about 15 minutes without traffic and take about a minute to wake. The web app retries and shows a banner meanwhile.
-- Jobs run inside the API process. A restart fails any job that was running, with "Interrupted by a server restart. Try again."
-- Encrypted storage: set `DATA_ENCRYPTION_KEY` before the first deploy and keep a copy. To encrypt rows stored before encryption was added, run `python encrypt_existing.py` once from `apps/api`.
+---
 
-## Known limitations
+## API overview
 
-- On the free LLM tiers, generating several diagram types can take minutes or fail with "AI service is busy" when the per-minute token limit is reached.
-- No direct drawing on the canvas: diagrams change through plain-language changes and moving elements. No draw.io export.
-- No Google sign-in or password reset in the app; no email notifications (in-app only).
-- A State diagram generator exists in the AI service but is not offered in the interface.
-- Desktop browsers at 1280 px width and above; no mobile layout.
+The backend API is served under `/api/v1`. Interactive OpenAPI documentation is available at `http://localhost:8000/docs` when running locally. The web app's contract lives in `apps/web/src/api/openapi.draft.yaml` and its types are generated with `npm run gen:api`.
 
-## Team
+| Area | Main routes |
+|------|-------------|
+| Projects and inputs | projects (create, list, rename, archive, delete), consent, inputs, documents, `documents/extract-text`, `transcribe` |
+| Requirements | statements, flags (`summary`, answer, resolve, reopen, apply-fix), items |
+| Diagrams | generate, revise, versions, `layout`, `style`, `validate`, `export?format=png\|svg\|pdf\|source`, project ZIP |
+| Analysis and design | `use-cases` (flows), `design/{kind}` (draft-jobs, save, confirm) |
+| Tests | `tests/requirements`, `tests/criteria-jobs`, `tests/conditions`, `tests/cases`, `tests/runs` |
+| Reporting | `coverage`, `report.html`, traceability (drift) |
+| Collaboration | members, invitations, comments, activity, notifications, stories, clients |
+| Accounts and admin | `me`, `auth/forgot-password`, `auth/reset-password`, `admin/users`, `admin/usage`, `admin/errors`, `admin/feedback`, `admin/settings` |
+| Health | `/health` |
 
-IT314 Software Engineering, Group 27.
+The AI service (internal only, behind `X-Internal-Key`) exposes `extraction/split`, `extraction/extract`, `quality/check` and `quality/rewrite`, `generate` / `render` / `revise` for each diagram type, `design/goals`, `design/decompose`, `design/object-design`, `testgen/*`, `transcribe`, `llm/status` and `health`.
 
-| Member | Main areas |
-|---|---|
-| Vataliya Ronak Jigneshkumar (leader) | AI extraction pipeline, LLM gateway, system-design decomposition, project management |
-| Sutariya Lakshya Hiteshkumar | API foundations, quality checker, search, backlog, coverage, settings, design goals |
-| Kavya K Patel | API foundations, documentation, PDF/DOCX upload |
-| Vyom Rajendrakumar Patel | Use Case generation, the other diagram generators, tests feature |
-| Uma Sainitin Burra (Nitin) | Web authentication and projects, layout editor, styling, admin console, account deactivation |
-| Chaudhari Naisargi Kashirambhai | Web app, flag explanations, layout editor, validation, tests feature, frontend redesign |
-| Sutariya Raj Kanubhai | Export, roles, revisions and comments, admin console |
-| Triambika Vashisth | Notifications, invitations, traceability |
-| Chaudhari Jainishkumar Sanjaybhai | Diagram style panel |
-| Parmar Madhav Yogesh | Database, test infrastructure, access control and encryption, tests feature, CI |
+---
+
+## Meeting Capture browser extension
+
+`extension/` contains **SDDG Meeting Capture**, a Manifest V3 extension for Chrome and Edge. During a Google Meet with the client it records the meeting tab (the client) and the microphone (you) separately, cuts the audio at pauses, drops silence, and types each sentence into the open SDDG project's requirement box.
+
+**Install:** open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+
+The SDDG page, not the extension, sends each audio piece to the API with the signed-in user's session. The extension therefore holds no passwords or tokens, and the server's checks (Editor role, AI consent) still apply. Audio and transcripts are never stored. See [`extension/README.md`](extension/README.md) for usage details.
+
+---
+
+## Security and privacy
+
+- **Encryption at rest**: requirement text, extracted items, diagrams and comment bodies are encrypted with Fernet (AES-128-CBC + HMAC-SHA256) before they reach the database.
+- **Server-side authorisation**: every route checks the user's project role or administrator flag on the server. The browser never queries data tables directly.
+- **Internal service**: the AI service answers only requests that carry the shared `INTERNAL_API_KEY`. Provider API keys never leave the server.
+- **Consent first**: no requirement text is sent to an AI provider without the user's recorded consent to the current AI policy.
+- **Metadata-only logs**: logs, the errors table, `llm_calls` and the activity log hold kinds, IDs and references (such as "R-006"), never document or requirement text.
+- **Safe rendering**: SVGs are sanitised before they are shown. Password reset is rate limited, does not reveal whether an account exists, and only redirects to the app's own origins.
+- **Development bypass guarded**: mock sign-in cannot be enabled together with real Supabase authentication.
+
+---
+
+## Project documents
+
+| Document | Path |
+|----------|------|
+| Software Requirements (functional and non-functional) | [`docs/Requirements/Requirements_SDDG.pdf`](docs/Requirements/Requirements_SDDG.pdf) |
+| Product Backlog | [`docs/Requirements/SDDG_Product_Backlog.pdf`](docs/Requirements/SDDG_Product_Backlog.pdf) |
+| Technology Stack and design decisions | [`docs/Designs/SDDG Technology Stack.pdf`](docs/Designs/SDDG%20Technology%20Stack.pdf) |
+| Stakeholder Elicitation | [`docs/research/Stackholder_Ellicitation.pdf`](docs/research/Stackholder_Ellicitation.pdf) |
+| Concept Poster | [`docs/research/Concept_Poster.pdf`](docs/research/Concept_Poster.pdf) |
+
+---
+
+## Acknowledgements
+
+Built by Group 27 for **IT314 Software Engineering**, Dhirubhai Ambani University (DAU), Gandhinagar. The project was planned and delivered in sprints, with each feature owned end to end by a member of the team.
+
+Thanks to the open-source projects SDDG stands on: FastAPI, LangChain and LangGraph, React, TanStack Query, Tailwind CSS, Radix UI, Kroki, PlantUML, Graphviz, Playwright, Vitest and MSW. Thanks also to Groq, Google AI Studio, Supabase, Vercel and Render for their free tiers.

@@ -379,32 +379,6 @@ export function useDocuments(projectId: string) {
   })
 }
 
-export function useUploadDocument(projectId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData()
-      formData.append('file', file, file.name)
-      return unwrap(
-        api.POST('/projects/{project_id}/documents', {
-          params: { path: { project_id: projectId } },
-          headers: {
-            'x-filename': encodeURIComponent(file.name),
-            'x-filesize': String(file.size),
-          },
-          body: formData as unknown as { file: unknown },
-          bodySerializer: (body) => body as unknown as FormData,
-        }),
-      )
-    },
-    onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: keys.documents(projectId) })
-      void qc.invalidateQueries({ queryKey: keys.project(projectId) })
-      if (data?.job) qc.setQueryData(keys.job(data.job.id), data.job)
-    },
-  })
-}
-
 export function useDeleteDocument(projectId: string) {
   const qc = useQueryClient()
   return useMutation({

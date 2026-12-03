@@ -3,11 +3,11 @@
  * summary, consent, extraction jobs and documents are fully under the test's control.
  */
 import { QueryClientProvider } from '@tanstack/react-query'
-import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, Outlet, RouterProvider, useParams } from 'react-router'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job, Project, ProjectDocument } from '@/api/client'
 import { useProject } from '@/api/queries'
 import { createQueryClient } from '@/lib/query-client'
@@ -538,5 +538,119 @@ describe('InputPage: documents', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete document' }))
     await waitFor(() => expect(tried).toBe(true))
     expect(screen.getByText('a.pdf')).toBeInTheDocument()
+  })
+})
+
+describe('InputPage: live capture and the box', () => {
+  class FakeRecognition {
+    static last: FakeRecognition | null = null
+    lang = ''
+    continuous = false
+    interimResults = false
+    onresult: ((e: { resultIndex: number; results: { isFinal: boolean; 0: { transcript: string } }[] }) => void) | null = null
+    onerror = null
+    onend = null
+    constructor() {
+      FakeRecognition.last = this // eslint-disable-line @typescript-eslint/no-this-alias
+    }
+    start() {}
+    stop() {}
+    say(transcript: string) {
+      this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] })
+    }
+  }
+  beforeEach(() => {
+    ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeRecognition
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn() } })
+  })
+  afterEach(() => {
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+  })
+
+  it('types what is heard below the text, and holds back extraction until the capture stops', async () => {
+    const user = userEvent.setup()
+    renderInput()
+    await consentLoaded(user)
+    await user.type(await textarea(), 'FR1: Members can log in.{Enter}')
+    await user.click(screen.getByRole('radio', { name: /My microphone/ }))
+    await user.click(screen.getByRole('button', { name: /Start capture/ }))
+    act(() => FakeRecognition.last!.say('members can renew a loan'))
+    act(() => FakeRecognition.last!.say('fines are charged daily'))
+    expect(await textarea()).toHaveValue('FR1: Members can log in.\nMembers can renew a loan.\nFines are charged daily.')
+    const extractButton = screen.getByRole('button', { name: 'Extract requirements' })
+    expect(extractButton).toBeDisabled()
+    expect(extractButton).toHaveAttribute('title', 'Stop the meeting capture first')
+
+    await user.click(screen.getByRole('button', { name: /Stop capture/ }))
+    expect(extractButton).toBeEnabled()
+    await user.click(extractButton)
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm the requirements' })
+    expect(within(dialog).getAllByText('Meeting capture')).toHaveLength(1) // one source, however many lines
+  })
+
+  it('puts a document after a single line break or a blank line without adding more', async () => {
+    let n = 0
+    server.use(
+      http.post(`${API}/projects/pr_1/documents/extract-text`, () =>
+        HttpResponse.json({ filename: `d${++n}.pdf`, text: `FR${n}0: Text ${n}.`, page_count: 1, warning: null }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderInput()
+    await user.type(await textarea(), 'FR1: Members can log in.{Enter}')
+    await openUpload(user)
+    fireEvent.change(fileInput(), { target: { files: [pdf('d1.pdf')] } })
+    await screen.findByText('Text from d1.pdf (1 page) is in the box below')
+    expect(await textarea()).toHaveValue('FR1: Members can log in.\n\nFR10: Text 1.')
+    await user.type(await textarea(), '{Enter}{Enter}')
+    await openUpload(user)
+    fireEvent.change(fileInput(), { target: { files: [pdf('d2.pdf')] } })
+    await screen.findByText(/Text from d2\.pdf/)
+    expect(await textarea()).toHaveValue('FR1: Members can log in.\n\nFR10: Text 1.\n\nFR20: Text 2.')
+  })
+
+  it('finishes reading a document even when the user went back to the text tab meanwhile', async () => {
+    const read = deferred()
+    server.use(
+      http.post(`${API}/projects/pr_1/documents/extract-text`, async () => {
+        await read.promise
+        return HttpResponse.json({ filename: 'srs.pdf', text: 'FR1: Late text.', page_count: 1, warning: null })
+      }),
+    )
+    const user = userEvent.setup()
+    renderInput()
+    await openUpload(user)
+    fireEvent.change(fileInput(), { target: { files: [pdf()] } })
+    await user.click(screen.getByRole('tab', { name: /Type, paste or capture live/ }))
+    read.resolve()
+    expect(await textarea()).toHaveValue('FR1: Late text.')
+  })
+
+  it('shows a document that is still being processed', async () => {
+    documents = [makeDoc({ status: 'processing' })]
+    renderInput()
+    expect(await screen.findByText('Processing')).toBeInTheDocument()
+  })
+
+  it('shows a document extraction on the upload tab while its job is queued, running or waiting', async () => {
+    const user = userEvent.setup()
+    const { qc } = renderInput()
+    await openUpload(user)
+    project = makeProject({ extraction: makeJob({ id: 'job_doc', status: 'running' }) })
+    jobReply = () => makeJob({ id: 'job_doc', status: 'running' })
+    await act(() => qc.invalidateQueries({ queryKey: ['projects', 'pr_1'] }))
+    expect(await screen.findByText('Finding requirements in your document')).toBeInTheDocument()
+    // The summary already says it ended, but the watched job is still going: keep showing it.
+    project = makeProject({ extraction: makeJob({ id: 'job_doc', status: 'succeeded' }) })
+    for (const status of ['queued', 'running', 'waiting'] as const) {
+      jobReply = () => makeJob({ id: 'job_doc', status })
+      await act(() => qc.invalidateQueries())
+      // a queued job shows its place in the queue instead of the title
+      expect(await screen.findByText(status === 'queued' ? /^Queued/ : 'Finding requirements in your document')).toBeInTheDocument()
+    }
+    jobReply = () => makeJob({ id: 'job_doc', status: 'succeeded', finished_at: AT })
+    await act(() => qc.invalidateQueries())
+    await waitFor(() => expect(screen.queryByText('Finding requirements in your document')).not.toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: /Upload SRS document/ })).toHaveAttribute('aria-selected', 'true')
   })
 })
