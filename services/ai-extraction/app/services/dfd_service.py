@@ -42,7 +42,10 @@ def run_dfd_diagram_generation(request: DfdApprovalRequest) -> DfdDiagramResult:
         diagram_type=DIAGRAM_TYPE,
         node_name="dfd_spec",
         system_prompt=DFD_SPEC_SYSTEM_PROMPT,
-        user_content=format_dfd_context(request),
+        request=request,
+        context=format_dfd_context,
+        revision_prompt=DFD_REVISION_SYSTEM_PROMPT,
+        system_name=request.system_name or request.project_name,
         spec_schema=DfdSpec,
         validate=lambda spec: validate_spec(
             spec,

@@ -22,6 +22,7 @@ from app.schemas.usecase import (
     UseCaseSpec,
 )
 from app.services.ai_service import get_ai_service
+from app.services.diagram_pipeline import extract_spec
 from app.services.kroki_service import get_kroki_service
 from app.usecase.context import format_approval_context
 from app.usecase.plantuml_gen import to_plantuml
@@ -36,12 +37,10 @@ def run_usecase_diagram_generation(request: UseCaseApprovalRequest) -> UseCaseDi
     total_start = perf_counter()
 
     ai = get_ai_service()
-    user_content = format_approval_context(request)
-    spec, ai_meta = ai.structured_extract(
-        node_name="usecase_spec",
-        system_prompt=USECASE_SPEC_SYSTEM_PROMPT,
-        user_content=user_content,
-        schema=UseCaseSpec,
+    spec, ai_meta = extract_spec(
+        ai=ai, request=request, context=format_approval_context, node_name="usecase_spec",
+        system_prompt=USECASE_SPEC_SYSTEM_PROMPT, revision_prompt=USECASE_REVISION_SYSTEM_PROMPT,
+        schema=UseCaseSpec, system_name=request.system_name or request.project_name,
     )
 
     known_actor_ids = {a.id for a in request.actors}
