@@ -43,7 +43,10 @@ def run_activity_diagram_generation(request: ActivityApprovalRequest) -> Activit
         diagram_type=DIAGRAM_TYPE,
         node_name="activity_spec",
         system_prompt=ACTIVITY_SPEC_SYSTEM_PROMPT,
-        user_content=format_activity_context(request),
+        request=request,
+        context=format_activity_context,
+        revision_prompt=ACTIVITY_REVISION_SYSTEM_PROMPT,
+        system_name=request.system_name or request.project_name,
         spec_schema=ActivitySpec,
         validate=lambda spec: validate_spec(
             spec,
