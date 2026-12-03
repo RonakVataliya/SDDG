@@ -497,3 +497,18 @@ def test_extra_groq_keys_take_turns_and_gemini_is_the_fallback():
         assert gw.choose(100) == "gemini"
     finally:
         requested_provider.reset(token)
+
+
+def test_a_groq_pinned_job_stays_on_groq_keys_while_they_only_have_a_wait():
+    gw = gateway(GROQ_API_KEY_2="g2")
+    token = requested_provider.set("groq")
+    try:
+        gw.limiters["groq"].cool_down(30)  # longer than the 20 s failover wait, not hard-down
+        assert gw.choose(100) == "groq_2"  # the free key, not the next one in turn
+        gw.limiters["groq_2"].cool_down(30)
+        assert gw.choose(100).startswith("groq")  # every key waits: still Groq, never Gemini mid-job
+    finally:
+        requested_provider.reset(token)
+    calls = [{"provider": "groq", "model": "m"}, {"provider": "groq_2", "model": "m"}]
+    from app.llm.gateway import usage_header
+    assert json.loads(usage_header(calls))["mixed_models"] is False  # two keys of one provider are not mixed

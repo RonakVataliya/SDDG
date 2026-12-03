@@ -67,8 +67,10 @@ class Gateway:
         `exclude` drops providers that already failed this call (runtime failover)."""
         names = [n for n in self._order() if n not in exclude]
         wanted = requested_provider.get()
-        if wanted and wanted.startswith("groq"):  # the backend pins "Groq" for the job; which key is ours to pick
-            wanted = None
+        if wanted and wanted.startswith("groq"):  # the backend pins Groq for the job; which key serves it is ours to pick
+            keys = [n for n in names if n.startswith("groq") and not self.hard_down(n) and self.fits(n, est_tokens)]
+            if keys:  # stay on Groq (one model per job): the key with the shortest wait, ties in turn order
+                return min(keys, key=lambda n: self.limiters[n].estimate_wait(est_tokens))
         if wanted in names and not self.hard_down(wanted) and self.fits(wanted, est_tokens):
             return wanted
         live = [n for n in names if not self.hard_down(n)]
@@ -118,5 +120,6 @@ def usage_header(calls: list[dict]) -> str:
     keep = ("node", "provider", "model", "input_tokens", "output_tokens", "wait_ms", "duration_ms", "attempts",
             "rate_limited", "status")
     rows = [{k: c.get(k) for k in keep} for c in calls]
-    providers = {c.get("provider") for c in calls if c.get("provider")}
+    # groq_2..groq_5 are more keys for the same Groq model, so they do not make a request mixed
+    providers = {c["provider"].split("_")[0] for c in calls if c.get("provider")}
     return json.dumps({"calls": rows, "mixed_models": len(providers) > 1}, separators=(",", ":"))
