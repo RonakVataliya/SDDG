@@ -24,6 +24,10 @@ IT314 Software Engineering, Group 27.
 **Requirements input and review**
 - Paste or type text (up to 300,000 characters): free text, user stories ("As a ..., I want ..., so that ...") or numbered FR/NFR lists. The original labels and story parts are kept.
 - Upload PDF and DOCX documents (up to 10 MiB each, page limits per project), with a document list per project.
+- **Live meeting capture**: during a Google Meet with a client, share the Meet tab (with its audio) and your microphone; what the client and you say is typed into the input box as it is heard, optionally labelled "Client:" / "Me:". A microphone-only mode uses the browser's own speech recognition. Speech to text uses Groq Whisper (`/transcribe` on the AI service); audio and transcripts are not stored or logged.
+- **Chrome extension** (`extension/`, see its README): start the same meeting capture from the Google Meet tab's toolbar button; the text arrives in the open SDDG Requirements page.
+- **Documents go to the input box first**: an uploaded PDF or DOCX is read on the server (no AI, nothing stored) and its text is placed in the input box for review.
+- **Confirm before extraction**: nothing reaches the AI extractor until the user ticks "My client and I have checked this text" in a confirmation dialog that shows the full text and where it came from (meeting, document).
 - Consent step before any text is sent to the AI provider, with a privacy policy page.
 - Requirements are split into statements with stable references (R-001, R-002, ...). Add, edit and delete statements; concurrent edits are detected and nothing is overwritten.
 - Quality flags: **Ambiguous**, **Incomplete** and **Conflict** (names the other requirement), with an explanation and a suggested fix or a question to answer. Flags never block generation.
@@ -44,6 +48,9 @@ IT314 Software Engineering, Group 27.
 - Tests: acceptance criteria (Given/When/Then) per requirement, input conditions with boundary values and equivalence classes, test cases, test runs with pass/fail and notes, test coverage; export as CSV or Gherkin.
 - User-story backlog linked to requirements; requirements coverage page; combined project report (print or save as PDF).
 - Project search over requirements, extracted items and diagrams, with filters (flagged, unresolved, exported, diagram type).
+
+**Accounts**
+- Sign-up with email verification, log in, and **forgot / reset password**: the API's `POST /auth/forgot-password` sends the Supabase reset email (same answer whether or not the account exists, rate-limited, link only back to `CORS_ORIGINS`); `POST /auth/reset-password` checks the password rules on the server, sets it, and signs the account out everywhere. Add `<your web origin>/reset-password` to Supabase > Authentication > URL Configuration > Redirect URLs.
 
 **Collaboration and administration**
 - Project roles: **Owner**, **Editor**, **Viewer**, enforced on the server (non-members get "not found").
@@ -115,6 +122,7 @@ SDDG/
 ├── tests/
 │   ├── system/                 # black-box system tests over HTTP
 │   └── nonfunctional/          # load test (Locust) and AI queueing test
+├── extension/                  # SDDG Meeting Capture Chrome extension (load unpacked)
 ├── infra/kroki-compose.yml     # local Kroki (PlantUML, Graphviz, Mermaid)
 ├── docs/                       # early requirements, design and research documents
 └── .github/workflows/          # CI: tests, GUI tests, nightly AI eval

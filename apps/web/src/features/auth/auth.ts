@@ -1,12 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { env, hasSupabase } from '@/lib/env'
+import { passwordIsValid } from './password'
 
 export type Session = { email: string; accessToken: string }
 
 export type SignUpResult = { needsVerification: boolean }
 
 export class AuthError extends Error {
-  code?: 'email_not_confirmed' | 'invalid_credentials' | 'user_exists' | 'rate_limited'
+  code?: 'email_not_confirmed' | 'invalid_credentials' | 'user_exists' | 'rate_limited' | 'link_expired' | 'weak_password'
   constructor(message: string, code?: AuthError['code']) {
     super(message)
     this.code = code
@@ -22,10 +23,41 @@ export interface AuthAdapter {
   signInWithGoogle(redirectTo: string): Promise<void>
   signOut(): Promise<void>
   resendVerification(email: string): Promise<void>
+  /** Emails a reset link. Resolves the same way whether or not the address has an account. */
+  requestPasswordReset(email: string): Promise<void>
+  /** Sets a new password using the recovery session the emailed link opened, then ends that session. */
+  resetPassword(password: string): Promise<void>
   handleUnauthorized(): Promise<void>
 }
 
 export const verifyRedirectUrl = () => `${window.location.origin}/verify-email`
+export const resetRedirectUrl = () => `${window.location.origin}/reset-password`
+
+/** POST to the backend's /auth routes. They need no session, so this skips the API client's 401 handling. */
+async function authApi(path: string, body: unknown): Promise<void> {
+  let res: Response
+  try {
+    res = await globalThis.fetch(`${env.apiUrl.replace(/\/$/, '')}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    throw new AuthError('Could not reach the server. Check your connection and try again.')
+  }
+  if (res.ok) return
+  let detail = ''
+  try {
+    const data = (await res.json()) as { detail?: unknown }
+    if (typeof data.detail === 'string') detail = data.detail
+  } catch {
+    /* not JSON */
+  }
+  if (res.status === 429) throw new AuthError(detail || 'Too many attempts. Wait a few minutes, then try again.', 'rate_limited')
+  if (res.status === 400) throw new AuthError(detail || 'This reset link has expired or was already used. Request a new one.', 'link_expired')
+  if (res.status === 422) throw new AuthError(detail || 'Choose a different password.', 'weak_password')
+  throw new AuthError(detail || 'Something went wrong. Try again.')
+}
 
 /* ---------------- Supabase (real) ---------------- */
 
@@ -90,6 +122,18 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
       })
       if (error) throw mapError(error)
     },
+    async requestPasswordReset(email) {
+      await authApi('/auth/forgot-password', { email: email.trim(), redirect_to: resetRedirectUrl() })
+    },
+    async resetPassword(password) {
+      // The emailed link lands on /reset-password; supabase-js reads its token from the URL into a recovery session.
+      const { data } = await client.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) throw new AuthError('This reset link has expired or was already used. Request a new one.', 'link_expired')
+      await authApi('/auth/reset-password', { access_token: token, password })
+      // The server already signed the account out everywhere; drop the local copy too.
+      await client.auth.signOut({ scope: 'local' })
+    },
     async handleUnauthorized() {
       await client.auth.signOut({ scope: 'local' })
     },
@@ -101,6 +145,7 @@ function supabaseAdapter(client: SupabaseClient): AuthAdapter {
 type MockUser = { email: string; password: string; verified: boolean }
 const USERS_KEY = 'sddg.mock.users'
 const SESSION_KEY = 'sddg.mock.session'
+const RESET_KEY = 'sddg.mock.reset'
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -160,6 +205,23 @@ export function mockAdapter(): AuthAdapter {
       emit(null)
     },
     async resendVerification() {},
+    async requestPasswordReset(email) {
+      // Like the server: no error for an unknown address. Only a real account gets a (simulated) link.
+      if (users().some((u) => u.email === norm(email))) write(RESET_KEY, norm(email))
+    },
+    async resetPassword(password) {
+      const email = read<string | null>(RESET_KEY, null)
+      if (!email) throw new AuthError('This reset link has expired or was already used. Request a new one.', 'link_expired')
+      if (!passwordIsValid(password)) throw new AuthError('Your new password does not meet every rule.', 'weak_password')
+      const all = users()
+      if (all.find((u) => u.email === email)?.password === password)
+        throw new AuthError('Choose a password you have not used for this account before.', 'weak_password')
+      // Following an emailed link also proves the address, so the account counts as verified.
+      write(USERS_KEY, all.map((u) => (u.email === email ? { ...u, password, verified: true } : u)))
+      write(RESET_KEY, null)
+      write(SESSION_KEY, null)
+      emit(null)
+    },
     async handleUnauthorized() {
       write(SESSION_KEY, null)
       emit(null)
@@ -174,6 +236,11 @@ export function mockVerifyEmail(email: string) {
     USERS_KEY,
     all.map((u) => (u.email === email.trim().toLowerCase() ? { ...u, verified: true } : u)),
   )
+}
+
+/** Mock-only: whether a reset link is waiting for this address (what the inbox would hold). */
+export function mockHasResetLink(email: string) {
+  return read<string | null>(RESET_KEY, null) === email.trim().toLowerCase()
 }
 
 export const isMockAuth = !hasSupabase

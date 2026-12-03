@@ -13,7 +13,7 @@ export function LoginPage() {
   const { session } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const state = location.state as { from?: string; verified?: boolean; email?: string } | null
+  const state = location.state as { from?: string; verified?: boolean; passwordReset?: boolean; email?: string } | null
   const requestedFrom = state?.from
   const from =
     typeof requestedFrom === 'string' &&
@@ -61,6 +61,7 @@ export function LoginPage() {
     <AuthLayout title="Welcome back" subtitle="Log in to keep designing." tab="login">
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {state?.verified && !error && <Notice title="Email verified. Log in to continue." />}
+        {state?.passwordReset && !error && <Notice title="Password changed. Log in with your new password." />}
         {error && (
           <Notice
             tone="error"
@@ -69,6 +70,10 @@ export function LoginPage() {
               error.code === 'email_not_confirmed' ? (
                 <Link to="/verify-email" state={{ email }} className="shrink-0 font-medium underline">
                   Resend link
+                </Link>
+              ) : error.code === 'invalid_credentials' ? (
+                <Link to="/forgot-password" state={{ email }} className="shrink-0 font-medium underline">
+                  Reset password
                 </Link>
               ) : undefined
             }
@@ -79,7 +84,12 @@ export function LoginPage() {
           <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link to="/forgot-password" state={{ email }} className="text-[12.5px] font-medium text-accent hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <Input
               id="password"

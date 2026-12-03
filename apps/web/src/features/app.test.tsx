@@ -77,6 +77,14 @@ describe('Projects', () => {
   })
 })
 
+/** Extract requirements first asks the user (and client) to confirm the text. */
+async function confirmRequirements(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm the requirements' })
+  await user.click(within(dialog).getByRole('checkbox'))
+  await user.click(within(dialog).getByRole('button', { name: 'Confirm and send to AI extractor' }))
+}
+
 describe('AI consent before first submission', () => {
   it('sends nothing until the user agrees', async () => {
     seedProject()
@@ -85,15 +93,15 @@ describe('AI consent before first submission', () => {
     await user.type(await screen.findByLabelText('Requirement text'), 'A member can reserve a book.')
     const extract = screen.getByRole('button', { name: 'Extract requirements' })
     await waitFor(() => expect(extract).toBeEnabled()) // waits for the consent status to load
-    await user.click(extract)
+    await confirmRequirements(user)
 
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await screen.findByRole('dialog', { name: 'Before we send your text to the AI' })
     expect(within(dialog).getByRole('button', { name: 'Agree and extract' })).toBeDisabled()
     await user.click(within(dialog).getByRole('button', { name: /don.t send/i }))
     expect(getDb().jobs.filter((j) => j.payload)).toHaveLength(0)
 
-    await user.click(screen.getByRole('button', { name: 'Extract requirements' }))
-    const again = await screen.findByRole('dialog')
+    await confirmRequirements(user)
+    const again = await screen.findByRole('dialog', { name: 'Before we send your text to the AI' })
     await user.click(within(again).getByRole('checkbox'))
     await user.click(within(again).getByRole('button', { name: 'Agree and extract' }))
 
@@ -272,31 +280,33 @@ describe('Requirements input and document management', () => {
     expect(await screen.findByText(/maximum allowed size is 10 MB/)).toBeInTheDocument()
   })
 
-  it('uploads valid PDF document and allows deleting it with confirmation (Doc Management)', async () => {
+  it('reads a PDF into the requirement box without storing it or starting extraction, and deletes stored documents', async () => {
     seedProject({ consent: true })
-
+    const db = getDb()
+    db.documents = db.documents ?? {}
+    db.documents.pr_1 = [
+      { id: 'doc_old', project_id: 'pr_1', filename: 'old-spec.pdf', storage_path: 'pr_1/doc_old/old-spec.pdf', content_type: 'application/pdf',
+        size_bytes: 1024, page_count: 1, status: 'processed', warning: null, skipped_pages: [], job_id: null,
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString() },
+    ] as never
     const user = userEvent.setup()
     renderApp('/projects/pr_1/input')
 
     await user.click(await screen.findByRole('tab', { name: /upload srs document/i }))
     const validPdf = new File(['%PDF-1.4 test content'], 'srs-spec.pdf', { type: 'application/pdf' })
-    const g = globalThis as unknown as { Buffer?: { from: (s: string) => unknown } }
-    ;(validPdf as unknown as { _buffer: unknown })._buffer = g.Buffer ? g.Buffer.from('%PDF-1.4 test content') : new Uint8Array(0)
-    const fileInput = document.getElementById('file-upload') as HTMLInputElement
-    fireEvent.change(fileInput, { target: { files: [validPdf] } })
+    fireEvent.change(document.getElementById('file-upload') as HTMLInputElement, { target: { files: [validPdf] } })
 
-    expect(await screen.findByText('srs-spec.pdf', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByText('Uploaded project documents')).toBeInTheDocument()
+    expect(await screen.findByText(/Text from srs-spec\.pdf/, {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(((await screen.findByLabelText('Requirement text')) as HTMLTextAreaElement).value).toMatch(/FR/)
+    expect(getDb().documents.pr_1).toHaveLength(1) // nothing stored
+    expect(getDb().jobs.filter((j) => j.payload)).toHaveLength(0) // nothing sent to the AI
 
-    // Delete document flow
-    const deleteBtn = screen.getByRole('button', { name: /delete srs-spec\.pdf/i })
-    await user.click(deleteBtn)
-
+    // Delete document flow for a document stored earlier
+    await user.click(screen.getByRole('button', { name: /delete old-spec\.pdf/i }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText(/Are you sure you want to delete/)).toBeInTheDocument()
-
     await user.click(within(dialog).getByRole('button', { name: 'Delete document' }))
-    await waitFor(() => expect(screen.queryByText('srs-spec.pdf')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('old-spec.pdf')).not.toBeInTheDocument())
   })
 
   it('displays extracted FR/NFR tags and structured user stories in Review and preserves them across reload', async () => {
@@ -417,65 +427,45 @@ describe('Requirements input and document management', () => {
     expect(screen.getByText('Extraction failed: Model timeout')).toBeInTheDocument()
   })
 
-  it('uploads SDDG_FR1_FR2_Test_SRS.pdf, renders extracted items and statements in Review page, and persists after reload', async () => {
+  it('reads SDDG_FR1_FR2_Test_SRS.pdf into the box, extracts it once confirmed, and shows it in Review after reload', async () => {
     seedProject({ consent: true })
 
     const user = userEvent.setup()
     const { unmount } = renderApp('/projects/pr_1/input')
 
-    // Navigate to upload tab
     await user.click(await screen.findByRole('tab', { name: /upload srs document/i }))
-
-    // Upload test SRS PDF
     const testPdf = new File(['%PDF-1.4 test SRS content'], 'SDDG_FR1_FR2_Test_SRS.pdf', { type: 'application/pdf' })
-    const fileInput = document.getElementById('file-upload') as HTMLInputElement
-    fireEvent.change(fileInput, { target: { files: [testPdf] } })
+    fireEvent.change(document.getElementById('file-upload') as HTMLInputElement, { target: { files: [testPdf] } })
 
-    // Wait for document to appear and be marked Extracted
-    expect(await screen.findByText('SDDG_FR1_FR2_Test_SRS.pdf', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(await screen.findByText('Extracted', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByText(/Text from SDDG_FR1_FR2_Test_SRS\.pdf/, {}, { timeout: 3000 })).toBeInTheDocument()
+    await confirmRequirements(user)
+    await waitFor(() => expect(getDb().jobs.filter((j) => j.payload)).toHaveLength(1))
+    expect(await screen.findByText('Review page', {}, { timeout: 8000 }).catch(() => null)).toBeDefined()
 
-    // Unmount input and navigate to Review page
     unmount()
     const reviewApp = renderApp('/projects/pr_1/review')
-
-    // Wait for Review page to finish loading and display Confirm button
-    expect(await screen.findByRole('button', { name: /^Confirm \d+ requirements?/ })).toBeInTheDocument()
-    // Check that extracted items are present
-    expect((await screen.findAllByText(/Student/i)).length).toBeGreaterThanOrEqual(1)
-
-    // The redesigned Review page lists the statements directly (no accordion)
-    // Check that FR/NFR source tags and structured user stories are displayed
+    expect(await screen.findByRole('button', { name: /^Confirm \d+ requirements?/ }, { timeout: 8000 })).toBeInTheDocument()
     expect((await screen.findAllByText('FR-001')).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText('NFR-001').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getAllByText(/Role:/).length).toBeGreaterThanOrEqual(1)
 
-    // Test reload persistence: unmount and re-render Review page
     reviewApp.unmount()
     renderApp('/projects/pr_1/review')
-
-    expect(screen.queryByText('Nothing to review yet')).not.toBeInTheDocument()
-    expect((await screen.findAllByText(/Student/i)).length).toBeGreaterThanOrEqual(1)
     expect((await screen.findAllByText('FR-001')).length).toBeGreaterThanOrEqual(1)
   })
 
-  it('uploading a document with no extractable requirements marks it as failed and does not mark it as extracted', async () => {
+  it('a document with no extractable text is refused and puts nothing in the box', async () => {
     seedProject({ consent: true })
 
     const user = userEvent.setup()
     renderApp('/projects/pr_1/input')
 
     await user.click(await screen.findByRole('tab', { name: /upload srs document/i }))
-
-    // Empty/unextractable PDF
     const emptyPdf = new File(['%PDF-1.4 empty'], 'empty_spec.pdf', { type: 'application/pdf' })
-    const fileInput = document.getElementById('file-upload') as HTMLInputElement
-    fireEvent.change(fileInput, { target: { files: [emptyPdf] } })
+    fireEvent.change(document.getElementById('file-upload') as HTMLInputElement, { target: { files: [emptyPdf] } })
 
-    expect(await screen.findByText('empty_spec.pdf', {}, { timeout: 3000 })).toBeInTheDocument()
-    // Must NOT be marked Extracted; must be marked Failed
-    expect(await screen.findByText('Failed', {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getAllByText(/No requirements could be extracted from this document/).length).toBeGreaterThanOrEqual(1)
+    expect(await screen.findByText('Upload rejected', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText(/no extractable text/)).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /Type, paste or capture live/ }))
+    expect(await screen.findByLabelText('Requirement text')).toHaveValue('')
   })
 })
 

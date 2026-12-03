@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createProject, REQUIREMENTS, signIn } from './support/app'
+import { createProject, REQUIREMENTS, signIn, confirmAndSend } from './support/app'
 
 test('privacy policy is public and reachable from sign-up and from the account menu', async ({ page }) => {
   await page.goto('/signup')
@@ -26,7 +26,7 @@ test.describe('AI processing consent', () => {
 
   test('declining keeps the typed text and sends nothing', async ({ page }) => {
     await page.getByLabel('Requirement text').fill(REQUIREMENTS)
-    await page.getByRole('button', { name: 'Extract requirements' }).click()
+    await confirmAndSend(page)
 
     const dialog = page.getByRole('dialog', { name: 'Before we send your text to the AI' })
     await expect(dialog).toBeVisible()
@@ -46,7 +46,7 @@ test.describe('AI processing consent', () => {
 
   test('agreeing sends the text, and the question is not asked again', async ({ page }) => {
     await page.getByLabel('Requirement text').fill(REQUIREMENTS)
-    await page.getByRole('button', { name: 'Extract requirements' }).click()
+    await confirmAndSend(page)
     const dialog = page.getByRole('dialog', { name: 'Before we send your text to the AI' })
     await dialog.getByRole('checkbox').check()
     await expect(dialog.getByRole('button', { name: 'Agree and extract' })).toBeEnabled()
@@ -59,7 +59,7 @@ test.describe('AI processing consent', () => {
     await page.getByRole('navigation', { name: 'Project steps' }).getByRole('link', { name: /Requirements/ }).click()
     await expect(page.getByText('AI consent given')).toBeVisible()
     await page.getByLabel('Requirement text').fill('FR10: The member shall be able to renew a loan once.')
-    await page.getByRole('button', { name: 'Extract requirements' }).click()
+    await confirmAndSend(page)
     await expect(dialog).toBeHidden()
     await expect(page).toHaveURL(/\/review$/, { timeout: 30_000 })
     await expect(page.getByRole('heading', { name: 'Requirements 11' })).toBeVisible()
