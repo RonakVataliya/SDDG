@@ -115,7 +115,10 @@ describe('Tests page', () => {
     await waitFor(() => expect(getDb().tests.cases.every((c) => (c as { status: string }).status === 'ready')).toBe(true), JOB)
 
     await user.click(screen.getByRole('tab', { name: 'Runs' }))
-    await user.click(await screen.findByRole('button', { name: /Start run/ }))
+    // The button stays disabled until the cases query catches up with the db; a click before that opens nothing.
+    const startRun = await screen.findByRole('button', { name: /Start run/ })
+    await waitFor(() => expect(startRun).toBeEnabled(), JOB)
+    await user.click(startRun)
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText(/15 cases · every case with steps/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Start run' }))
