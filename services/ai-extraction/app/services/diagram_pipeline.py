@@ -23,6 +23,7 @@ from app.config import get_settings
 from app.logging_config import get_logger
 from app.rendering.engines import EmptyDiagramError, resolve_engine  # noqa: F401 (re-exported)
 from app.schemas.diagram_common import DiagramMetadata, DiagramRenderResult
+from app.services.ai_service import RequestTooLarge
 
 logger = get_logger("diagram_pipeline")
 
@@ -39,6 +40,7 @@ class PipelineOutput:
 
 # The lists that grow with the project; actors, processes and entities (the ids the model may use) go in every call.
 HEAVY_LISTS = ("interactions", "requirements", "data_flows", "relationships")
+MIN_SLICE_CHARS = 500
 ADD_INSTRUCTION = (
     "Extend the diagram with the newly approved items below. Keep everything already in the specification "
     "(ids, names, order) and add only what these items require; more items may follow in later steps.\n\n"
@@ -85,7 +87,9 @@ def extract_spec(
     part_node = f"{node_name}_part"
     while any(getattr(rest, f, None) for f in HEAVY_LISTS):
         room = budget_fn(part_node, revision_prompt, schema) - len(revision_content(spec, ADD_INSTRUCTION, system_name))
-        chunk, rest = _next_chunk(rest, context, max(500, room))
+        if room < MIN_SLICE_CHARS:  # the spec so far fills the call: fail now, not after a provider error
+            raise RequestTooLarge(f"node={node_name}: spec so far leaves {room} chars of room for the next slice")
+        chunk, rest = _next_chunk(rest, context, room)
         spec, meta = ai.structured_extract(
             node_name=part_node, system_prompt=revision_prompt, schema=schema,
             user_content=revision_content(spec, ADD_INSTRUCTION + context(chunk), system_name))
