@@ -59,7 +59,6 @@ export const keys = {
   notifications: ['notifications'] as const, // the list and the count below it refresh together
   unread: ['notifications', 'unread'] as const,
   invitations: (id: string) => ['projects', id, 'invitations'] as const,
-  naming: (id: string) => ['projects', id, 'naming'] as const,
   drift: (diagramId: string) => ['diagrams', diagramId, 'drift'] as const,
 }
 
@@ -1147,37 +1146,6 @@ export function useDrift(diagramId: string) {
     queryFn: () => unwrap(api.GET('/diagrams/{diagram_id}/drift', { params: { path: { diagram_id: diagramId } } })),
     staleTime: 0,
     refetchOnMount: 'always',
-  })
-}
-
-/** Model items the diagrams name differently. */
-export function useNamingIssues(projectId: string) {
-  return useQuery({
-    queryKey: keys.naming(projectId),
-    queryFn: () =>
-      unwrap(api.GET('/projects/{project_id}/traceability/naming', { params: { path: { project_id: projectId } } })),
-    staleTime: 0,
-    refetchOnMount: 'always',
-  })
-}
-
-/** "Apply this name to all diagrams": new versions of every diagram that named the item differently. */
-export function useApplyName(projectId: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (body: { model_item_id: string; name: string }) =>
-      unwrap(
-        api.POST('/projects/{project_id}/traceability/naming/apply', {
-          params: { path: { project_id: projectId } },
-          body,
-        }),
-      ),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.naming(projectId) })
-      void qc.invalidateQueries({ queryKey: keys.diagrams(projectId) })
-      void qc.invalidateQueries({ queryKey: keys.requirementCoverage(projectId) })
-      void qc.invalidateQueries({ queryKey: keys.project(projectId), exact: true })
-    },
   })
 }
 

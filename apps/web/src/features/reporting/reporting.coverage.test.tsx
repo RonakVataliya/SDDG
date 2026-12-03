@@ -70,7 +70,7 @@ describe('opening the report in a new tab', () => {
 })
 
 describe('coverage page', () => {
-  it('shows the open issue types on a requirement', async () => {
+  it('shows no warnings on Hand over, not even the open issue types of a requirement', async () => {
     seedProject()
     server.use(http.get('*/projects/:p/coverage', () => HttpResponse.json({
       total: 1, with_diagrams: 0, not_represented: 1, with_open_flags: 1,
@@ -78,8 +78,9 @@ describe('coverage page', () => {
     })))
     renderApp('/projects/pr_1/coverage')
     const row = (await screen.findByText('The system should respond quickly.')).closest('li')!
-    expect(within(row).getByText('ambiguous')).toBeInTheDocument()
-    expect(within(row).getByText('conflict')).toBeInTheDocument()
+    expect(within(row).queryByText('ambiguous')).not.toBeInTheDocument()
+    expect(within(row).queryByText('conflict')).not.toBeInTheDocument()
+    expect(screen.getByTestId('coverage-totals')).not.toHaveTextContent('open issues')
   })
 
   it('says when the coverage cannot load', async () => {

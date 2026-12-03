@@ -29,7 +29,7 @@ describe('Requirement coverage', () => {
     expect(within(missing).queryByRole('link')).not.toBeInTheDocument()
 
     expect(screen.getByTestId('coverage-totals')).toHaveTextContent(
-      '2 requirements · 1 covered by a diagram · 1 not represented · 0 with open issues',
+      '2 requirements · 1 covered by a diagram · 1 not represented',
     )
   })
 
