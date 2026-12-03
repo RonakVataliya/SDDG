@@ -23,18 +23,18 @@ SDDG was built as the semester project of **Group 27** for **IT314 Software Engi
 
 ## Group members — IT314 Group 27
 
-| # | Name | Student ID | GitHub |
-|---|------|-----------|--------|
+| # | Name | Student ID |
+|---|------|-----------|
 | 1 | Lakshya Sutariya | 202401220 |
 | 2 | Vataliya Ronak Jigneshkumar | 202401241 |
-| 3 | Jainish TBD | 202401246 |
-| 4 | Madhav TBD | 202401260 |
-| 5 | Naisargi Chaudhari | 202401411 |
-| 6 | Kavya Patel | 202401428 |
-| 7 | Triambika TBD | 202401486 |
+| 3 | Vyom Patel | 202401245 |
+| 4 | Madhav | 202401260 |
+| 5 | Kavya Patel | 202401428 |
+| 6 | Naisargi Chaudhari | 202401411 |
+| 7 | Triambika | 202401486 |
 | 8 | Nitin Burra | 202401487 |
 | 9 | Raj Sutariya | 202401220 |
-| 10 | Vyom Patel | 202401245 |
+| 10 | Jainish | 202401246 |
 
 ---
 
@@ -504,12 +504,6 @@ The SDDG page, not the extension, sends each audio piece to the API with the sig
 | Presentation | Group 27 Presentation (PDF) | [`docs/Presentation/SDDG_Group27_Presentation.pdf`](docs/Presentation/SDDG_Group27_Presentation.pdf) |
 | Presentation | Group 27 Presentation (PPTX) | [`docs/Presentation/SDDG_Group27_Presentation.pptx`](docs/Presentation/SDDG_Group27_Presentation.pptx) |
 
-----------|------|
-| Software Requirements (functional and non-functional) | [`docs/Requirements/Requirements_SDDG.pdf`](docs/Requirements/Requirements_SDDG.pdf) |
-| Product Backlog | [`docs/Requirements/SDDG_Product_Backlog.pdf`](docs/Requirements/SDDG_Product_Backlog.pdf) |
-| Technology Stack and design decisions | [`docs/Designs/SDDG Technology Stack.pdf`](docs/Designs/SDDG%20Technology%20Stack.pdf) |
-| Stakeholder Elicitation | [`docs/research/Stackholder_Ellicitation.pdf`](docs/research/Stackholder_Ellicitation.pdf) |
-| Concept Poster | [`docs/research/Concept_Poster.pdf`](docs/research/Concept_Poster.pdf) |
 
 ---
 
